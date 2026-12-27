@@ -48,7 +48,7 @@ var api = window.api = function (fn) {
 };
 // panggil api + tampilkan error otomatis
 var run = window.run = function () { return api.apply(null, arguments).catch(function (e) { toast(e.message, true); throw e; }); };
-var tombol = window.tombol = function (b, p) { var t = b.innerHTML; b.disabled = true; b.innerHTML = "Memproses…"; return p.then(function (r) { b.disabled = false; b.innerHTML = t; return r; }, function (e) { b.disabled = false; b.innerHTML = t; throw e; }); };
+var tombol = window.tombol = function (b, p) { var t = b.innerHTML; b.disabled = true; b.innerHTML = b.dataset.label || "Memproses…"; return p.then(function (r) { b.disabled = false; b.innerHTML = t; return r; }, function (e) { b.disabled = false; b.innerHTML = t; throw e; }); };
 
 var modal = window.modal = function (h, lebar) {
   var d = document.createElement("div"); d.className = "modal";
@@ -283,7 +283,11 @@ function halMasuk(p) {
   var peran = { admin: 1, guru: 1, siswa: 1 }[p[0]] ? p[0] : (localStorage.getItem("kk_peran") || "siswa");
   app().innerHTML = '<div class="masuk"><div class="kiri"><a href="#/"><img src="img/full-white.png" alt="Kelaskampus"></a><div><h1>Satu aplikasi untuk<br>belajar & mengelola kelas</h1><p class="tambah">Siswa melihat jadwal, materi, dan rekaman. Pengajar mengisi laporan sesi. Admin mengelola pendaftaran, kelas, keuangan, dan event.</p></div><p class="muted tambah" style="color:#7F95B5">© Kelaskampus Academy</p></div>' +
     '<div class="kanan"><div class="kotak" id="kotak"><div class="kosong">Memuat…</div></div></div></div>';
+  var jejak = location.hash;
+  var lambat = setTimeout(function () { var k = $("#kotak .kosong"); if (k) k.textContent = "Menghubungkan ke server… (pertama kali bisa sampai 10 detik)"; }, 2500);
   api("setup").then(function (st) {
+    clearTimeout(lambat);
+    if (location.hash !== jejak || !$("#kotak")) return;
     if (!st.siap) return formPemilik();
     $("#kotak").innerHTML = "<h2>Masuk</h2><div class='peran'>" + [["siswa", "Siswa"], ["guru", "Pengajar"], ["admin", "Admin"]].map(function (x) { return '<a href="#/masuk/' + x[0] + '" class="' + (x[0] === peran ? "on" : "") + '">' + x[1] + "</a>"; }).join("") + "</div>" +
       '<label>' + { siswa: "Kode siswa", guru: "Kode pengajar atau nomor WhatsApp", admin: "Username" }[peran] + '<input id="lg" autocomplete="username" placeholder="' + { siswa: "KK-1234", guru: "PJ-1234 / 08xxxx", admin: "username" }[peran] + '"></label>' +
@@ -302,7 +306,11 @@ function formPemilik() {
   $("#kotak").innerHTML = '<h2>Buat akun pemilik</h2><p class="muted">Pertama kali dipakai. Akun ini memegang semua akses, termasuk menambah admin pembantu.</p><label>Nama<input id="nm"></label><label>Username<input id="un" placeholder="huruf kecil, mis. taufik"></label><label>PIN (minimal 6 angka)<input id="p1" type="password" inputmode="numeric"></label><label>Ulangi PIN<input id="p2" type="password" inputmode="numeric"></label><button id="b" class="blok">Buat & masuk</button>';
   $("#b").onclick = function () {
     if ($("#p1").value !== $("#p2").value) return toast("PIN tidak sama.", true);
-    tombol(this, run("buatPemilik", { nama: $("#nm").value, username: $("#un").value, pin: $("#p1").value })).then(function (r) { Object.assign(S, r); simpanSesi(); location.hash = "#/a"; }).catch(function () {});
+    var b = this; b.dataset.label = "Membuat akun… (bisa sampai 15 detik, jangan ditutup)";
+    tombol(b, api("buatPemilik", { nama: $("#nm").value, username: $("#un").value, pin: $("#p1").value })).then(function (r) { Object.assign(S, r); simpanSesi(); location.hash = "#/a"; }).catch(function (e) {
+      if (/sudah dibuat/i.test(e.message)) { toast("Akun pemilik sudah ada. Silakan masuk dengan username & PIN Anda."); halMasuk(["admin"]); }
+      else toast(e.message, true);
+    });
   };
 }
 
