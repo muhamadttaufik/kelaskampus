@@ -1,7 +1,7 @@
 // Service worker: menyimpan "kulit" aplikasi supaya cepat dibuka & bisa diinstal.
 // Data selalu diambil langsung dari server (tidak disimpan di HP).
-var V = "kk-app-20261227b";
-var SHELL = ["./", "index.html", "app.css?v=20261227b", "app.js?v=20261227b", "config.js?v=20261227b", "admin.js?v=20261227b", "guru.js?v=20261227b", "siswa.js?v=20261227b", "manifest.webmanifest",
+var V = "kk-app-20261227c";
+var SHELL = ["./", "index.html", "app.css?v=20261227c", "app.js?v=20261227c", "config.js?v=20261227c", "admin.js?v=20261227c", "guru.js?v=20261227c", "siswa.js?v=20261227c", "manifest.webmanifest",
   "img/mark.png", "img/full.png", "img/full-white.png", "img/mark-white.png", "img/icon-192.png", "img/icon-512.png", "img/ttd.png"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) {
