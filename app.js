@@ -169,7 +169,7 @@ function pubBeranda() {
   api("katalog").then(function (l) {
     $("#programs").innerHTML = l.length ? l.map(function (p) {
       return '<a class="kartu klik col" href="#/program/' + p.id + '" style="text-decoration:none;color:inherit"><div class="row sp"><span class="pill biru">' + esc(p.kategori || p.tipe) + "</span>" + (p.buka ? "" : '<span class="pill merah">Penuh/ditutup</span>') + "</div>" +
-        "<h3>" + esc(p.nama) + '</h3><p class="muted">' + esc((p.deskripsi || "").slice(0, 110)) + ((p.deskripsi || "").length > 110 ? "…" : "") + '</p><div class="row sp" style="margin-top:auto"><span class="harga">' + (p.harga ? rp(p.harga) : "Gratis") + '</span><span class="muted">' + esc(p.tipe) + (p.pertemuan ? " · " + p.pertemuan + " pertemuan" : "") + "</span></div></a>";
+        "<h3>" + esc(p.nama) + '</h3><p class="muted">' + esc((p.deskripsi || "").slice(0, 110)) + ((p.deskripsi || "").length > 110 ? "…" : "") + '</p><div class="row sp" style="margin-top:auto">' + hargaKartu(p) + '<span class="muted">' + infoKartu(p) + "</span></div></a>";
     }).join("") : '<div class="kosong">Belum ada program yang dibuka.</div>';
   }).catch(function (e) { $("#programs").innerHTML = '<div class="kosong">' + esc(e.message) + "</div>"; });
   api("events").then(function (l) {
@@ -180,6 +180,15 @@ function pubBeranda() {
   }).catch(function () {});
 }
 
+// harga per pertemuan: tampilkan angka kecil dulu, total belakangan
+var hargaKartu = window.hargaKartu = function (p) {
+  if (p.durasi && p.durasi.length) return '<span class="harga">' + (p.durasi.length > 1 ? '<span class="kecil muted" style="font-weight:500">mulai </span>' : "") + rp(p.hargaMulai) + '<span class="kecil muted" style="font-weight:500">/pertemuan' + (p.tipe === "Semi Private" ? " per orang" : "") + "</span></span>";
+  return '<span class="harga">' + (p.harga ? rp(p.harga) : "Gratis") + "</span>";
+};
+var infoKartu = window.infoKartu = function (p) {
+  if (p.durasi && p.durasi.length) return esc(p.tipe) + " · " + p.durasi.map(function (d) { return d.menit; }).join("/") + " menit";
+  return esc(p.tipe) + (p.pertemuan ? " · " + p.pertemuan + " pertemuan" : "");
+};
 function blokBayar(info, total) {
   return total > 0 ? '<div class="info"><b>Cara bayar</b><br>' + esc(info || "Transfer ke rekening Kelaskampus (info dari admin).").replace(/\n/g, "<br>") + "</div>" : "";
 }
@@ -190,10 +199,11 @@ function pubProgram(p) {
     var opsiLabel = { Lunas: "Bayar lunas", DP: "DP " + rp(pr.dp || Math.round(pr.harga / 2)) + ", sisanya 30 hari", Cicilan: "Cicilan " + (pr.cicilan || 2) + "× per bulan" };
     w.innerHTML = '<a href="#/" class="muted">← Semua program</a><div class="kartu col"><div class="row"><span class="pill biru">' + esc(pr.kategori || pr.tipe) + "</span><span class='pill'>" + esc(pr.tipe) + "</span></div><h1>" + esc(pr.nama) + "</h1>" +
       (pr.deskripsi ? '<p style="white-space:pre-line">' + esc(pr.deskripsi) + "</p>" : "") +
-      '<div class="grid g3"><div><span class="muted">Biaya</span><div class="harga">' + (pr.harga ? rp(pr.harga) : "Gratis") + "</div></div>" + (pr.pertemuan ? '<div><span class="muted">Pertemuan</span><div class="tebal">' + pr.pertemuan + "×</div></div>" : "") + (pr.jadwal ? '<div><span class="muted">Jadwal</span><div class="tebal">' + esc(pr.jadwal) + "</div></div>" : "") + "</div>" +
+      '<div class="grid g3"><div><span class="muted">Biaya</span><div>' + hargaKartu(pr) + "</div></div>" + (pr.pertemuan ? '<div><span class="muted">' + (pr.durasi.length ? "Paket" : "Pertemuan") + '</span><div class="tebal">' + pr.pertemuan + (pr.durasi.length ? " pertemuan, diperpanjang tiap bulan" : "×") + "</div></div>" : "") + (pr.jadwal ? '<div><span class="muted">Jadwal</span><div class="tebal">' + esc(pr.jadwal) + "</div></div>" : "") + "</div>" +
       (pr.kapasitas ? '<p class="muted">Kuota ' + pr.kapasitas + " · terisi " + pr.terisi + (pr.batas ? " · daftar sampai " + tgl(pr.batas, false) : "") + "</p>" : "") + "</div>" +
       (!pr.buka ? '<div class="info merah">Pendaftaran program ini sedang ditutup atau kuota sudah penuh. Hubungi admin untuk info batch berikutnya.</div>' :
       '<div class="kartu col" id="fd"><h2>Formulir pendaftaran</h2><label>Nama lengkap<input id="nm" autocomplete="name"></label><label>Nomor WhatsApp<input id="wa" inputmode="tel" placeholder="08xxxxxxxxxx"></label><label>Email <span class="muted">(opsional)</span><input id="em" type="email"></label>' +
+      (pr.durasi.length ? '<div class="col g6"><span style="font-weight:600;font-size:13px">Durasi per pertemuan</span><div class="grid g2" style="gap:6px">' + pr.durasi.map(function (d, i) { return '<label class="cek"><input type="radio" name="dur" class="dur" value="' + d.menit + '"' + (i === 0 ? " checked" : "") + "><span>" + d.menit + " menit · <b>" + rp(d.harga) + "</b>" + (pr.tipe === "Semi Private" ? "/orang" : "") + "</span></label>"; }).join("") + "</div></div>" : "") +
       formPertanyaan(pr.pertanyaan) +
       (pr.slot.length ? '<div class="col g6"><span style="font-weight:600;font-size:13px">Pilihan jadwal <span class="muted">(boleh lebih dari satu)</span></span><div class="grid g3" style="gap:6px">' + pr.slot.map(function (s) { return '<label class="cek"><input type="checkbox" class="sl" value="' + esc(s) + '">' + esc(s) + "</label>"; }).join("") + "</div></div>" : "") +
       '<label>Tahu Kelaskampus dari mana?<select id="sb"><option value="">— pilih —</option><option>Instagram</option><option>TikTok</option><option>YouTube</option><option>Teman/keluarga</option><option>Sekolah/guru</option><option>Google</option><option>Lainnya</option></select></label>' +
@@ -202,17 +212,21 @@ function pubProgram(p) {
         '<label>Bukti transfer<input id="bk" type="file" accept="image/*,application/pdf"></label>' : "") +
       '<button id="kirim" class="blok">Kirim pendaftaran</button><p class="muted kecil">Admin memeriksa pendaftaran (biasanya kurang dari 1×24 jam). Kode siswa & PIN dikirim lewat WhatsApp.</p></div>');
     if (!pr.buka) return;
+    function durDipilih() { var r = $(".dur:checked"); return r ? pr.durasi.filter(function (d) { return d.menit === +r.value; })[0] : null; }
     function hitung() {
-      if (!pr.harga) return; var o = $("#ob") ? $("#ob").value : pr.opsiBayar[0], h = pr.harga, awal = h;
+      if (!pr.harga) return; var o = $("#ob") ? $("#ob").value : pr.opsiBayar[0], h = pr.harga, awal, dur = durDipilih(), rinci = "";
+      if (dur) { h = dur.harga * pr.pertemuan; rinci = pr.pertemuan + " pertemuan × " + rp(dur.harga) + " = "; }
+      awal = h;
       if (o === "DP") awal = Math.min(pr.dp || Math.round(h / 2), h); else if (o === "Cicilan") awal = Math.ceil(h / (pr.cicilan || 2) / 1000) * 1000;
-      $("#ringkas").innerHTML = "Total " + rp(h) + (o !== "Lunas" ? " · <b>Bayar sekarang " + rp(awal) + "</b>" : " · <b>Bayar sekarang " + rp(h) + "</b>") + '<br><span class="kecil">Potongan voucher dihitung otomatis setelah dikirim.</span>';
+      $("#ringkas").innerHTML = (dur ? "<b>" + rinci + rp(h) + "</b>" + (pr.tipe === "Semi Private" ? " per orang" : "") + '<br><span class="kecil">Dibayar per paket ' + pr.pertemuan + " pertemuan, diperpanjang tiap bulan.</span>" : "Total " + rp(h)) +
+        (o !== "Lunas" ? "<br><b>Bayar sekarang " + rp(awal) + "</b>" : dur ? "" : " · <b>Bayar sekarang " + rp(h) + "</b>") + '<br><span class="kecil">Potongan voucher dihitung otomatis setelah dikirim.</span>';
     }
-    if ($("#ob")) $("#ob").onchange = hitung; hitung();
+    if ($("#ob")) $("#ob").onchange = hitung; $$(".dur").forEach(function (r) { r.onchange = hitung; }); hitung();
     $("#kirim").onclick = function () {
       var b = this, d;
       try {
         d = { programId: pr.id, nama: $("#nm").value.trim(), wa: $("#wa").value.trim(), email: $("#em").value.trim(), sumber: $("#sb").value, jawaban: ambilJawaban(pr.pertanyaan, $("#fd")),
-          jadwal: $$(".sl:checked").map(function (x) { return x.value; }), opsiBayar: $("#ob") ? $("#ob").value : pr.opsiBayar[0], voucher: $("#vc") ? $("#vc").value.trim() : "" };
+          jadwal: $$(".sl:checked").map(function (x) { return x.value; }), opsiBayar: $("#ob") ? $("#ob").value : pr.opsiBayar[0], voucher: $("#vc") ? $("#vc").value.trim() : "", durasi: durDipilih() ? durDipilih().menit : "" };
         if (!d.nama || d.wa.replace(/\D/g, "").length < 9) throw new Error("Isi nama dan nomor WhatsApp yang benar.");
         if (pr.slot.length && !d.jadwal.length) throw new Error("Pilih minimal satu jadwal.");
       } catch (e) { return toast(e.message, true); }
