@@ -255,7 +255,7 @@ function vProgram(el, p) {
   run("programList", S.token).then(function (l) {
     $("#isi").innerHTML = '<div class="row" style="margin-bottom:12px"><button class="sm" id="baru">+ Program baru</button><a class="btn g sm" href="#/" target="_blank">Lihat halaman publik ↗</a></div><div class="grid g2">' + (l.length ? l.map(function (x) {
       var link = urlApp("#/program/" + x.id);
-      return '<div class="kartu col"><div class="row sp"><div class="row g6"><span class="pill biru">' + esc(x.kategori || "Program") + "</span><span class='pill'>" + esc(x.tipe) + "</span></div>" + pill(x.status) + "</div><h3>" + esc(x.nama) + '</h3><div class="row sp"><span class="harga">' + (x.harga ? rp(x.harga) : "Gratis") + '</span><span class="muted">Terisi ' + x.terisi + (x.kapasitas ? "/" + x.kapasitas : "") + "</span></div>" +
+      return '<div class="kartu col"><div class="row sp"><div class="row g6"><span class="pill biru">' + esc(x.kategori || "Program") + "</span><span class='pill'>" + esc(x.tipe) + "</span></div>" + pill(x.status) + "</div><h3>" + esc(x.nama) + '</h3><div class="row sp">' + hargaKartu(x) + '<span class="muted">Terisi ' + x.terisi + (x.kapasitas ? "/" + x.kapasitas : "") + "</span></div>" +
         '<span class="muted kecil">Bayar: ' + x.opsiBayar.join(", ") + " · " + x.pertanyaan.length + " pertanyaan tambahan" + (x.batas ? " · daftar s.d. " + tgl(x.batas, false) : "") + "</span>" +
         '<div class="row g6"><button class="g sm" data-ub="' + x.id + '">Ubah</button><button class="g sm" data-cp="' + esc(link) + '">Salin link form</button><a class="btn g sm" href="' + esc(link) + '" target="_blank">Buka ↗</a></div></div>';
     }).join("") : '<div class="kosong">Belum ada program.</div>') + "</div>";
@@ -285,14 +285,26 @@ function formProgram(x, selesai) {
   x = x || { tipe: "Reguler", status: "Tutup", opsiBayar: ["Lunas"], pertanyaan: [] };
   var m = modal('<h2 style="font-size:18px">' + (x.id ? "Ubah program" : "Program baru") + '</h2><label>Nama program<input id="nm" value="' + esc(x.nama || "") + '" placeholder="mis. Speaking Teen A1"></label>' +
     '<div class="grid g3"><label>Kategori<input id="kt" value="' + esc(x.kategori || "") + '" placeholder="Speaking / TOEFL / Upwork…"></label><label>Tipe kelas<select id="tp">' + opsi(["Reguler", "Semi Private", "Private"], x.tipe) + '</select></label><label>Status<select id="st">' + opsi([{ v: "Buka", t: "Buka (tampil & bisa daftar)" }, { v: "Tutup", t: "Tutup" }, { v: "Arsip", t: "Arsip" }], x.status) + "</select></label></div>" +
-    '<div class="grid g3"><label>Harga (Rp)<input id="hg" type="number" value="' + esc(x.harga || "") + '"></label><label>Kuota pendaftar<input id="kp" type="number" value="' + esc(x.kapasitas || "") + '" placeholder="kosong = tanpa batas"></label><label>Jumlah pertemuan<input id="jp" type="number" value="' + esc(x.pertemuan || "") + '"></label></div>' +
+    '<div class="col g6"><b style="font-size:13px">Harga per pertemuan menurut durasi <span class="muted">(untuk Private/Semi Private; kosongkan kalau pakai harga paket biasa)</span></b><div id="dr" class="col g6"></div></div>' +
+    '<div class="grid g3"><label><span id="lbhg">Harga (Rp)</span><input id="hg" type="number" value="' + esc(x.durasi && x.durasi.length ? "" : x.harga || "") + '"></label><label>Kuota pendaftar<input id="kp" type="number" value="' + esc(x.kapasitas || "") + '" placeholder="kosong = tanpa batas"></label><label>Jumlah pertemuan<input id="jp" type="number" value="' + esc(x.pertemuan || "") + '"></label></div>' +
     '<label>Deskripsi<textarea id="ds">' + esc(x.deskripsi || "") + '</textarea></label><div class="grid g3"><label>Info jadwal<input id="jd" value="' + esc(x.jadwal || "") + '" placeholder="mis. Sabtu 19.00"></label><label>Batas daftar<input id="bt" type="date" value="' + esc(x.batas || "") + '"></label><label>Urutan tampil<input id="ur" type="number" value="' + esc(x.urutan || "") + '"></label></div>' +
     '<div class="col g6"><b style="font-size:13px">Opsi pembayaran</b><div class="row">' + ["Lunas", "DP", "Cicilan"].map(function (o) { return '<label class="cek"><input type="checkbox" class="ob" value="' + o + '"' + (x.opsiBayar.indexOf(o) >= 0 ? " checked" : "") + ">" + o + "</label>"; }).join("") + '</div><div class="grid g2"><label>Nominal DP (Rp)<input id="dp" type="number" value="' + esc(x.dp || "") + '" placeholder="kosong = 50%"></label><label>Cicilan berapa kali<input id="cc" type="number" value="' + esc(x.cicilan || "") + '" placeholder="mis. 3"></label></div></div>' +
     '<div class="col g6"><b style="font-size:13px">Pertanyaan tambahan di form <span class="muted">(nama, WhatsApp, email sudah otomatis)</span></b><div id="pq" class="col g6"></div></div>' +
     '<div class="row" style="justify-content:flex-end"><button class="g" data-tutup>Batal</button><button id="y">Simpan</button></div>', true);
   var ambil = editorPertanyaan($("#pq", m), x.pertanyaan);
+  var dur = (x.durasi || []).map(function (d) { return { menit: d.menit, harga: d.harga }; });
+  function gambarDur() {
+    $("#dr", m).innerHTML = dur.map(function (d, i) { return '<div class="row" style="flex-wrap:nowrap"><input type="number" data-dm="' + i + '" value="' + esc(d.menit || "") + '" placeholder="Menit, mis. 60" style="width:140px"><input type="number" data-dh="' + i + '" value="' + esc(d.harga || "") + '" placeholder="Harga per pertemuan, mis. 80000"><button class="g xs" data-dx="' + i + '">✕</button></div>'; }).join("") +
+      '<button class="g sm" data-dt style="align-self:flex-start">+ Tambah durasi</button>' + (dur.length ? '<span class="muted kecil">Total = harga per pertemuan × "Jumlah pertemuan" (paket). Kartu program menampilkan harga per pertemuan.</span>' : "");
+    $$("[data-dm]", m).forEach(function (e) { e.oninput = function () { dur[e.dataset.dm].menit = +e.value; }; });
+    $$("[data-dh]", m).forEach(function (e) { e.oninput = function () { dur[e.dataset.dh].harga = +e.value; }; });
+    $$("[data-dx]", m).forEach(function (e) { e.onclick = function () { dur.splice(+e.dataset.dx, 1); gambarDur(); }; });
+    $("[data-dt]", m).onclick = function () { dur.push({ menit: dur.length ? 90 : 60, harga: 0 }); gambarDur(); };
+    $("#hg", m).disabled = dur.length > 0; $("#lbhg", m).textContent = dur.length ? "Harga (otomatis dari durasi)" : "Harga (Rp)";
+  }
+  gambarDur();
   $("#y", m).onclick = function () {
-    tombol(this, run("simpanProgram", S.token, { id: x.id, nama: $("#nm", m).value, kategori: $("#kt", m).value, tipe: $("#tp", m).value, status: $("#st", m).value, harga: $("#hg", m).value, kapasitas: $("#kp", m).value, pertemuan: $("#jp", m).value, deskripsi: $("#ds", m).value, jadwal: $("#jd", m).value, batas: $("#bt", m).value, urutan: $("#ur", m).value,
+    tombol(this, run("simpanProgram", S.token, { durasi: dur, id: x.id, nama: $("#nm", m).value, kategori: $("#kt", m).value, tipe: $("#tp", m).value, status: $("#st", m).value, harga: $("#hg", m).value, kapasitas: $("#kp", m).value, pertemuan: $("#jp", m).value, deskripsi: $("#ds", m).value, jadwal: $("#jd", m).value, batas: $("#bt", m).value, urutan: $("#ur", m).value,
       opsiBayar: $$(".ob:checked", m).map(function (c) { return c.value; }), dp: $("#dp", m).value, cicilan: $("#cc", m).value, pertanyaan: ambil() })).then(function () { m.remove(); toast("Program disimpan ✓"); selesai(); }).catch(function () {});
   };
 }
