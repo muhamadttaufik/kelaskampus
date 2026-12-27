@@ -2,9 +2,11 @@
 (function () {
 "use strict";
 var KONTEN = (window.KK || {}).KONTEN || "http://localhost:8500/";
+var TOEFL_ADMIN = (window.KK || {}).TOEFL_ADMIN || "";
 function boleh(h) { return S.pemilik || (S.hak || []).indexOf(h) >= 0; }
 function menu() {
   var m = [{ id: "dash", label: "Dashboard", ikon: "🏠", hp: true, pendek: "Beranda" }];
+  if (S.pemilik && TOEFL_ADMIN) m.push({ id: "toefl", label: "TOEFL & Sekolah ↗", ikon: "🎯", href: TOEFL_ADMIN, luar: true });
   if (boleh("pendaftaran")) m.push({ id: "daftar", label: "Pendaftaran", ikon: "📝", hp: true, pendek: "Daftar" });
   if (boleh("siswa")) m.push({ id: "siswa", label: "Siswa", ikon: "🎓" });
   if (boleh("kelas")) m.push({ id: "kelas", label: "Kelas & sesi", ikon: "🏫", hp: true, pendek: "Kelas" });
@@ -46,6 +48,7 @@ function vDash(el) {
       '<div class="grid g4">' + kartu("Pendaftar baru", d.daftarBaru, "#/a/daftar", d.daftarBaru ? "var(--kuning)" : "") + kartu("Pembayaran menunggu", d.bayarMenunggu, "#/a/uang/bayar", d.bayarMenunggu ? "var(--kuning)" : "") +
       kartu("Tagihan jatuh tempo", d.tagihanTelat, "#/a/uang/tagihan", d.tagihanTelat ? "var(--merah)" : "") + kartu("Laporan sesi belum diisi", d.belumLapor, "#/a/honor", d.belumLapor ? "var(--merah)" : "") +
       kartu("Siswa aktif", d.siswaAktif, "#/a/siswa") + kartu("Kelas aktif", d.kelasAktif, "#/a/kelas") + kartu("Calon siswa perlu follow-up", d.leadsBaru, "#/a/crm") + kartu("Event dibuka", d.eventMendatang, "#/a/event") + "</div>" +
+      (S.pemilik && TOEFL_ADMIN ? '<a class="kartu klik row sp" href="' + esc(TOEFL_ADMIN) + '" target="_blank" rel="noopener" style="margin-top:16px;text-decoration:none;color:inherit"><div class="col g6"><h3>🎯 TOEFL Prediction, Tes & Sekolah</h3><span class="muted">Pendaftar TOEFL, cek pembayaran, kirim link tes & sertifikat, batch sekolah, ELT, Bank Soal. Dibuka di Admin Kelaskampus (akun Google kelaskampus.channel + PIN admin).</span></div><span class="btn">Buka ↗</span></a>' : "") +
       (d.uang ? '<div class="kartu" style="margin-top:16px"><div class="row sp"><h3>Keuangan ' + namaBulan(d.uang.bulan) + '</h3><a href="#/a/uang">Lihat detail →</a></div><div class="grid g3" style="margin-top:10px"><div><span class="muted">Pemasukan</span><div class="harga" style="color:var(--hijau)">' + rp(d.uang.masuk) + '</div></div><div><span class="muted">Pengeluaran</span><div class="harga" style="color:var(--merah)">' + rp(d.uang.keluar) + '</div></div><div><span class="muted">Laba</span><div class="harga">' + rp(d.uang.laba) + "</div></div></div></div>" : "") +
       '<div class="kartu" style="margin-top:16px"><h3>Kelas hari ini</h3>' + (d.sesiHari.length ? d.sesiHari.map(function (s) {
         return '<div class="sesi"><div class="no hari">' + s.tanggal.slice(11, 16) + '</div><div style="flex:1"><b>' + esc(s.kelas) + " · P" + s.no + '</b><br><span class="muted">' + esc(s.judul) + " · " + esc(s.pengajar || "-") + "</span></div>" + pill(s.status) + "</div>";
