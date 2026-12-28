@@ -154,6 +154,7 @@ function vDash(el) {
       '<div class="grid g4">' + kartu("Pendaftar baru", d.daftarBaru, "#/a/daftar", d.daftarBaru ? "var(--kuning)" : "") + kartu("Pembayaran menunggu", d.bayarMenunggu, "#/a/uang/bayar", d.bayarMenunggu ? "var(--kuning)" : "") +
       kartu("Tagihan jatuh tempo", d.tagihanTelat, "#/a/uang/tagihan", d.tagihanTelat ? "var(--merah)" : "") + kartu("Laporan sesi belum diisi", d.belumLapor, "#/a/honor", d.belumLapor ? "var(--merah)" : "", boleh("kelas") || boleh("honor") ? "kLap" : "") +
       kartu("Siswa aktif", d.siswaAktif, "#/a/siswa") + kartu("Kelas aktif", d.kelasAktif, "#/a/kelas") + kartu("Calon siswa perlu follow-up", d.leadsBaru, "#/a/crm") + kartu("Event dibuka", d.eventMendatang, "#/a/event") + (bisaKelas ? kartu("Kuota kelas hampir habis", d.kuotaHabis || 0, "#/a/kelas", d.kuotaHabis ? "var(--kuning)" : "", "kKuota") : "") + "</div>" +
+      kartuGajian(d.gajian) +
       (S.pemilik && TOEFL_LINK ? '<a class="kartu klik row sp" href="' + esc(TOEFL_LINK) + '"' + (GABUNG ? "" : ' target="_blank" rel="noopener"') + ' style="margin-top:16px;text-decoration:none;color:inherit"><div class="col g6"><h3>🎯 TOEFL Prediction, Tes & Sekolah</h3><span class="muted">Pendaftar TOEFL, cek pembayaran, kirim link tes & sertifikat, batch sekolah, ELT, Bank Soal. ' + (GABUNG ? "Semua langsung dari aplikasi ini, tanpa login lagi." : "Dibuka di Admin Kelaskampus (akun Google kelaskampus.channel + PIN admin).") + '</span></div><span class="btn">Buka' + (GABUNG ? " →" : " ↗") + '</span></a>' : "") +
       (d.uang ? '<div class="kartu" style="margin-top:16px"><div class="row sp"><h3>Keuangan ' + namaBulan(d.uang.bulan) + '</h3><a href="#/a/uang">Lihat detail →</a></div><div class="grid g3" style="margin-top:10px"><div><span class="muted">Pemasukan</span><div class="harga" style="color:var(--hijau)">' + rp(d.uang.masuk) + '</div></div><div><span class="muted">Pengeluaran</span><div class="harga" style="color:var(--merah)">' + rp(d.uang.keluar) + '</div></div><div><span class="muted">Laba</span><div class="harga">' + rp(d.uang.laba) + "</div></div></div></div>" : "") +
       '<div class="kartu" style="margin-top:16px"><div class="row sp"><h3>Kelas hari ini</h3>' + (boleh("kelas") || boleh("siswa") ? '<button class="g sm" id="rmdDash">🔔 Reminder kelas (H-1)</button>' : "") + "</div>" + (d.sesiHari.length ? d.sesiHari.map(function (s) {
@@ -162,6 +163,7 @@ function vDash(el) {
     if ($("#rmdDash")) $("#rmdDash").onclick = function () { bukaReminder(); };
     if ($("#kLap")) $("#kLap").onclick = function () { bukaLaporanTertunda(); };
     if ($("#kKuota")) $("#kKuota").onclick = function () { bukaKuota(); };
+    if ($("#kGaj")) $("#kGaj").onclick = function () { var g = d.gajian; if (g.tahap === "tutup") { if (g.sudahTutup) bukaDrafSemua(g.bulan, function () { vDash(el); }); else location.hash = "#/a/uang/akuntansi/" + g.bulan; } else if (g.hariIni || g.lewat) bukaBayarSemua(g.bulan, function () { vDash(el); }); else location.hash = "#/a/honor/" + g.bulan; };
     pasangCari($("#cariG"), $("#cariH"));
   }).catch(gagal(el));
 }
@@ -585,15 +587,19 @@ function vHonor(el, p) {
   var b = /^\d{4}-\d{2}$/.test(p[0] || "") ? p[0] : bulanIni();
   el.innerHTML = kepala("Honor pengajar", "Dihitung per bulan kalender dari sesi berstatus Terlaksana (laporan lengkap). Alur: Draf payroll → pengajar cek → Payroll final (otomatis tercatat di Keuangan).", '<a class="btn g sm" href="#/a/honor/' + geserBulan(b, -1) + '">‹</a><b style="min-width:130px;text-align:center">' + namaBulan(b) + '</b><a class="btn g sm" href="#/a/honor/' + geserBulan(b, 1) + '">›</a>') + '<div id="isi"><div class="kosong">Memuat…</div></div>';
   run("honor", S.token, b).then(function (h) {
-    $("#isi").innerHTML = '<div class="grid g2">' + (h.rekap.length ? h.rekap.map(function (r) {
+    var adaSesi = h.rekap.some(function (r) { return r.sesi; }), belumBayar = h.rekap.some(function (r) { return r.belum; });
+    $("#isi").innerHTML = (adaSesi ? '<div class="kartu row sp" style="margin-bottom:14px;padding:12px 16px"><div class="col" style="gap:2px"><b>Payroll ' + namaBulan(b) + '</b><span class="muted kecil">Jadwal: tutup buku tgl ' + (h.jadwal ? h.jadwal.tutup : 3) + ' → draf ke semua pengajar → pengajar konfirmasi di aplikasi → gajian tgl ' + (h.jadwal ? h.jadwal.gajian : 10) + '.</span></div><div class="row g6"><button class="g sm" id="drafSemua">📨 Kirim draf ke semua</button>' + (belumBayar ? '<button class="ok sm" id="bayarSemua">💸 Bayar semua & kirim final</button>' : "") + "</div></div>" : "") +
+      '<div class="grid g2">' + (h.rekap.length ? h.rekap.map(function (r) {
       return '<div class="kartu col"><div class="row sp"><h3>' + esc(r.nama) + "</h3>" + (r.belum ? '<span class="pill kuning">Belum dibayar ' + rp(r.belum) + "</span>" : r.sesi ? '<span class="pill hijau">Lunas</span>' : "") + '</div><div class="grid g3"><div><span class="muted">Sesi terlaksana</span><div class="tebal">' + r.sesi + '</div></div><div><span class="muted">Total honor</span><div class="tebal">' + rp(r.total) + '</div></div><div><span class="muted">Belum lapor</span><div class="tebal" style="color:' + (r.belumLapor ? "var(--merah)" : "inherit") + '">' + r.belumLapor + "</div></div></div>" +
-        (r.payroll ? '<div class="kecil muted">' + (r.payroll.draf ? "📄 Draf dikirim " + tglPendek(r.payroll.draf) + (r.payroll.gajian && !r.payroll.final ? " · gajian " + tglPendek(r.payroll.gajian) : "") : "") + (r.payroll.final ? (r.payroll.draf ? " · " : "") + "✅ Final dikirim " + tglPendek(r.payroll.final) : "") + "</div>" : "") +
+        statusPayroll(r.payroll) + (r.payroll ? '<div class="kecil muted">' + (r.payroll.draf ? "📄 Draf dikirim " + tglPendek(r.payroll.draf) + (r.payroll.gajian && !r.payroll.final ? " · gajian " + tglPendek(r.payroll.gajian) : "") : "") + (r.payroll.final ? (r.payroll.draf ? " · " : "") + "✅ Final dikirim " + tglPendek(r.payroll.final) : "") + "</div>" : "") +
         '<div class="row g6">' + (r.sesi ? '<button class="g sm" data-pdraf="' + esc(r.pengajarId) + '">📄 Draf payroll</button><button class="ok sm" data-pfinal="' + esc(r.pengajarId) + '">✅ Payroll final</button>' : "") + '<button class="g sm" data-slip="' + esc(r.pengajarId) + '">Slip cetak</button></div></div>';
     }).join("") : '<div class="kosong">Belum ada sesi bulan ini.</div>') + "</div>" +
       '<div class="kartu" style="margin-top:14px;padding:6px 12px"><div class="row sp" style="padding:8px 4px"><h3>Rincian sesi</h3><button class="g sm" id="csv">Unduh CSV</button></div><div class="tabel"><table><tr><th>Tanggal</th><th>Kelas</th><th>Pengajar</th><th>Jenis</th><th>Status</th><th class="kanan">Tarif</th></tr>' +
       h.sesi.map(function (s) { return "<tr><td>" + tgl(s.tanggal) + "</td><td><b>" + esc(s.kelas) + '</b><br><span class="muted">P' + s.no + " · " + esc(s.judul) + "</span></td><td>" + esc(s.pengajar) + "</td><td>" + esc(s.jenis) + "</td><td>" + pill(s.status) + (s.status === "Terlaksana" ? " " + pill(s.honor) : "") + '</td><td class="kanan">' + (s.status === "Terlaksana" ? rp(s.tarif) : "-") + "</td></tr>"; }).join("") + "</table></div></div>";
     $$("[data-bayar]", el).forEach(function (x) { x.onclick = function () { tanya("Tandai semua honor sesi terlaksana bulan ini sebagai dibayar? Pengeluaran otomatis tercatat di Keuangan.", "Tandai dibayar").then(function () { run("tandaiDibayar", S.token, b, x.dataset.bayar).then(function (r) { toast(r.n + " sesi ditandai dibayar ✓"); vHonor(el, p); }); }); }; });
     $$("[data-slip]", el).forEach(function (x) { x.onclick = function () { slipHonor(h, x.dataset.slip); }; });
+    if ($("#drafSemua")) $("#drafSemua").onclick = function () { bukaDrafSemua(b, function () { vHonor(el, p); }); };
+    if ($("#bayarSemua")) $("#bayarSemua").onclick = function () { bukaBayarSemua(b, function () { vHonor(el, p); }); };
     var cari = function (g) { return h.rekap.filter(function (r) { return String(r.pengajarId) === String(g); })[0]; }, ulang = function () { vHonor(el, p); };
     $$("[data-pdraf]", el).forEach(function (x) { x.onclick = function () { payrollDraf(h, cari(x.dataset.pdraf), ulang); }; });
     $$("[data-pfinal]", el).forEach(function (x) { x.onclick = function () { payrollFinal(h, cari(x.dataset.pfinal), ulang); }; });
@@ -629,6 +635,68 @@ function gambarData(src) {
 function tglPanjang(s) { if (!s) return "-"; var d = new Date(String(s).slice(0, 10) + "T00:00:00"); return isNaN(d) ? s : d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
 function tglPendek(s) { if (!s) return "-"; var d = new Date(String(s).slice(0, 10) + "T00:00:00"); return isNaN(d) ? s : d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }); }
 function tambahHari(s, n) { var d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+
+// ---- v2.7: payroll terjadwal (draf semua → konfirmasi pengajar → bayar semua) ----
+function kartuGajian(g) {
+  if (!g) return "";
+  if (g.tahap === "tutup") return '<a class="kartu klik row sp" id="kGaj" href="javascript:void 0" style="margin-top:16px;text-decoration:none;color:inherit;border-left:4px solid var(--kuning)"><div class="col g6"><h3>' + (g.sudahTutup ? "📨 Kirim draf payroll " : "🔒 Waktunya tutup buku ") + esc(namaBulan(g.bulan)) + '</h3><span class="muted">' + g.pengajar + " pengajar punya honor bulan ini. " + (g.sudahTutup ? "Buku sudah ditutup; kirim draf supaya pengajar bisa cek" : "Tutup buku lalu kirim draf payroll") + " (gajian " + esc(tglPendek(g.gajian)) + ').</span></div><span class="btn">' + (g.sudahTutup ? "Kirim draf →" : "Tutup buku →") + "</span></a>";
+  var info = g.sesuai + " sesuai · " + g.menunggu + " belum konfirmasi" + (g.koreksi ? ' · <b style="color:var(--merah)">' + g.koreksi + " ada koreksi</b>" : "");
+  return '<a class="kartu klik row sp" id="kGaj" href="javascript:void 0" style="margin-top:16px;text-decoration:none;color:inherit;border-left:4px solid ' + (g.koreksi ? "var(--merah)" : g.hariIni || g.lewat ? "var(--hijau)" : "var(--biru, #155AB0)") + '"><div class="col g6"><h3>💵 ' + (g.hariIni ? "Hari ini gajian" : g.lewat ? "Gajian terlewat" : "Gajian " + esc(tglPendek(g.gajian))) + " · honor " + esc(namaBulan(g.bulan)) + '</h3><span class="muted">' + g.pengajar + " pengajar · " + info + '</span></div><span class="btn' + (g.hariIni || g.lewat ? " ok" : " g") + '">' + (g.hariIni || g.lewat ? "Bayar semua →" : "Lihat →") + "</span></a>";
+}
+function statusPayroll(py) {
+  if (!py || !py.draf) return "";
+  if (py.final) return '<div class="kecil"><span class="pill hijau">Final</span></div>';
+  var lewat = py.batas && py.batas < hariIni() && py.status === "Menunggu";
+  var p = py.status === "Sesuai" ? '<span class="pill hijau">✅ Pengajar: sesuai</span>' : py.status === "Koreksi" ? '<span class="pill merah">✏️ Ada koreksi</span>' : lewat ? '<span class="pill hijau">Dianggap sesuai (lewat batas)</span>' : '<span class="pill kuning">⏳ Menunggu konfirmasi s.d. ' + esc(tglPendek(py.batas)) + "</span>";
+  return '<div class="col" style="gap:4px">' + p + (py.status === "Koreksi" && py.catatanPengajar ? '<div class="info merah kecil" style="padding:6px 10px">“' + esc(py.catatanPengajar) + '”<br><span class="muted">Perbaiki laporan sesinya (admin tetap bisa mengubah setelah tutup buku), lalu kirim ulang draf.</span></div>' : "") + (py.versi > 1 ? '<span class="muted kecil">Draf versi ' + py.versi + "</span>" : "") + "</div>";
+}
+function bukaDrafSemua(bulan, ulang, dariTutup) {
+  Promise.all([run("jadwalPayroll", S.token, bulan), run("honor", S.token, bulan)]).then(function (x) {
+    var j = x[0].bulan, h = x[1], list = h.rekap.filter(function (r) { return r.sesi; });
+    if (!list.length) { if (!dariTutup) toast("Belum ada sesi terlaksana di " + namaBulan(bulan) + ".", true); return; }
+    var m = modal('<h2 style="font-size:18px">📨 Kirim draf payroll · ' + esc(namaBulan(bulan)) + '</h2><p class="muted kecil">' + (dariTutup ? "Buku sudah ditutup. " : "") + "Draf PDF dikirim otomatis ke email tiap pengajar, dan muncul di aplikasi pengajar untuk dikonfirmasi (Sesuai / Ada koreksi). Yang belum konfirmasi sampai batas dianggap sesuai.</p>" +
+      '<div class="tabel"><table><tr><th><input type="checkbox" id="semua" checked style="width:auto"></th><th>Pengajar</th><th class="kanan">Sesi</th><th class="kanan">Honor</th><th>Catatan</th></tr>' + list.map(function (r) {
+        return '<tr><td><input type="checkbox" data-pg="' + esc(r.pengajarId) + '" checked style="width:auto"></td><td><b>' + esc(r.nama) + '</b><br><span class="muted kecil">' + (r.email ? "✉️ " + esc(r.email) : '<span style="color:var(--kuning)">tanpa email (kirim via WA)</span>') + '</span></td><td class="kanan">' + r.sesi + '</td><td class="kanan">' + rp(r.total) + "</td><td class='kecil'>" + (r.belumLapor ? '<span style="color:var(--merah)">' + r.belumLapor + " sesi belum lapor</span>" : "") + (r.payroll && r.payroll.draf && !r.payroll.final ? (r.belumLapor ? "<br>" : "") + "Draf v" + (r.payroll.versi || 1) + " sudah dikirim" : "") + "</td></tr>";
+      }).join("") + "</table></div>" +
+      '<div class="grid g2"><label>Gajian<input id="gj" type="date" value="' + j.gajian + '"></label><label>Batas konfirmasi<input id="bt" type="date" value="' + j.batas + '"></label></div>' +
+      '<label>Catatan di PDF <span class="muted">(opsional)</span><input id="ct"></label><label class="row" style="gap:8px"><input type="checkbox" id="em" checked style="width:auto"><span>Kirim email otomatis (PDF terlampir)</span></label>' +
+      '<div class="row" style="justify-content:flex-end"><button class="g" data-tutup>Nanti saja</button><button id="y">Kirim draf</button></div>');
+    $("#gj", m).onchange = function () { $("#bt", m).value = tambahHari(this.value, -1); };
+    $("#semua", m).onchange = function () { var c = this.checked; $$("[data-pg]", m).forEach(function (e) { e.checked = c; }); };
+    $("#y", m).onclick = function () {
+      var pg = $$("[data-pg]:checked", m).map(function (e) { return e.dataset.pg; });
+      if (!pg.length) return toast("Pilih minimal satu pengajar.", true);
+      tombol(this, run("kirimDrafSemua", S.token, bulan, { pengajar: pg, gajian: $("#gj", m).value, batas: $("#bt", m).value, catatan: $("#ct", m).value.trim(), email: $("#em", m).checked })).then(function (r) {
+        m.remove(); if (ulang) ulang();
+        hasilKirim("Draf payroll terkirim", r.list, function (x) { return /terkirim/.test(x.emailDraf) ? "✉️ email terkirim" : x.emailDraf; }, function (x) { return pesanPayroll({ tahap: "draf", r: { nama: x.nama }, sesi: { length: x.sesi }, bulan: bulan, gajian: r.gajian, batas: r.batas }, x.total) + "\n\nCek & konfirmasi di aplikasi: " + urlApp("#/masuk/guru"); });
+      }).catch(function () {});
+    };
+  }).catch(function (e) { toast(e.message, true); });
+}
+function bukaBayarSemua(bulan, ulang) {
+  run("honor", S.token, bulan).then(function (h) {
+    var list = h.rekap.filter(function (r) { return r.belum; });
+    if (!list.length) return toast("Semua honor " + namaBulan(bulan) + " sudah dibayar.");
+    var koreksi = list.filter(function (r) { return r.payroll && r.payroll.status === "Koreksi"; }).length;
+    var m = modal('<h2 style="font-size:18px">💸 Bayar honor · ' + esc(namaBulan(bulan)) + '</h2><p class="muted kecil">Centang pengajar yang sudah ditransfer. Honornya ditandai dibayar, tercatat sebagai pengeluaran di Keuangan, dan payroll final (PDF) dikirim ke email.</p>' +
+      '<div class="tabel"><table><tr><th></th><th>Pengajar</th><th>Konfirmasi</th><th class="kanan">Dibayar</th></tr>' + list.map(function (r) { var k = r.payroll && r.payroll.status === "Koreksi"; return '<tr><td><input type="checkbox" data-pg="' + esc(r.pengajarId) + '"' + (k ? "" : " checked") + ' style="width:auto"></td><td><b>' + esc(r.nama) + "</b></td><td>" + (statusPayroll(r.payroll) || '<span class="muted kecil">draf belum dikirim</span>') + '</td><td class="kanan">' + rp(r.belum) + "</td></tr>"; }).join("") + "</table></div>" +
+      (koreksi ? '<p class="kecil" style="color:var(--merah)">' + koreksi + " pengajar masih mengajukan koreksi dan tidak dicentang. Selesaikan dulu, atau centang bila sudah beres.</p>" : "") +
+      '<div class="grid g2"><label>Tanggal transfer<input id="tb" type="date" value="' + hariIni() + '"></label><label>Catatan <span class="muted">(opsional)</span><input id="ct" placeholder="mis. transfer BRI"></label></div><label class="row" style="gap:8px"><input type="checkbox" id="em" checked style="width:auto"><span>Kirim email payroll final otomatis</span></label>' +
+      '<div class="row" style="justify-content:flex-end"><button class="g" data-tutup>Batal</button><button class="ok" id="y">Tandai dibayar & kirim final</button></div>');
+    $("#y", m).onclick = function () {
+      var pg = $$("[data-pg]:checked", m).map(function (e) { return e.dataset.pg; });
+      if (!pg.length) return toast("Pilih minimal satu pengajar.", true);
+      tombol(this, run("bayarSemua", S.token, bulan, { pengajar: pg, tanggal: $("#tb", m).value, catatan: $("#ct", m).value.trim(), email: $("#em", m).checked, termasukKoreksi: true })).then(function (r) {
+        m.remove(); if (ulang) ulang(); var ok = r.list.filter(function (x) { return !x.dilewati; });
+        hasilKirim("Honor dibayar · " + ok.length + " pengajar", ok, function (x) { return rp(x.dibayar) + " · " + (/terkirim/.test(x.emailFinal) ? "✉️ final terkirim" : x.emailFinal); }, function (x) { return pesanPayroll({ tahap: "final", r: { nama: x.nama }, sesi: { length: x.sesi }, bulan: bulan, bayar: r.tanggal }, x.total); });
+      }).catch(function () {});
+    };
+  }).catch(function (e) { toast(e.message, true); });
+}
+function hasilKirim(judul, list, info, pesan) {
+  modal('<div class="row sp"><h2 style="font-size:18px">' + esc(judul) + ' ✓</h2><button class="g sm" data-tutup>Tutup</button></div><p class="muted kecil">Kabari juga lewat WhatsApp (pesan sudah disiapkan; PDF ada di email pengajar).</p>' +
+    list.map(function (x) { return '<div class="row sp" style="padding:8px 0;border-bottom:1px solid var(--garis)"><div class="col" style="gap:2px"><b>' + esc(x.nama) + '</b><span class="muted kecil">' + esc(info(x)) + "</span></div>" + (x.wa ? '<a class="btn ok sm" target="_blank" rel="noopener" href="' + waLink(x.wa, pesan(x)) + '">💬 WA</a>' : '<span class="muted kecil">WA belum diisi</span>') + "</div>"; }).join(""));
+}
 
 // o = { tahap: "draf"|"final", r: rekap pengajar, sesi: [sesi terlaksana], bulan, gajian, batas, catatan, bayar }
 function buatPayrollPdf(o) {
@@ -908,7 +976,7 @@ function uAkuntansi(el, p) {
     $$("[data-rks]", el).forEach(function (bt) { bt.onclick = function () { var ak = bt.dataset.rks, v = $('[data-rk="' + ak + '"]', el).value; if (v === "") return toast("Isi saldo bank.", true); tombol(bt, run("simpanAturKeuangan", S.token, { rekon: { bulan: b, akun: ak, saldoBank: v } })).then(function () { toast("Rekonsiliasi disimpan ✓"); ul(); }).catch(function () {}); }; });
     $$("[data-st]", el).forEach(function (bt) { bt.onclick = function () { tanya("Tandai bagian mitra & kas sekolah batch " + bt.dataset.st + " sudah disetor/ditransfer? Saldo kas berkurang sebesar titipan itu.", "Tandai disetor").then(function () { run("setorMitra", S.token, bt.dataset.st, {}).then(ul); }); }; });
     $$("[data-sb]", el).forEach(function (bt) { bt.onclick = function () { run("setorMitra", S.token, bt.dataset.sb, { batal: true }).then(ul); }; });
-    if ($("#tutup")) $("#tutup").onclick = function () { tanya("Tutup buku " + namaBulan(b) + "? Semua transaksi sampai bulan ini dikunci (tidak bisa diubah/dibatalkan). Pastikan rekonsiliasi bank sudah cocok.", "Tutup buku").then(function () { run("tutupBuku", S.token, b).then(function () { toast("Buku ditutup 🔒"); ul(); }); }); };
+    if ($("#tutup")) $("#tutup").onclick = function () { tanya("Tutup buku " + namaBulan(b) + "? Semua transaksi sampai bulan ini dikunci (tidak bisa diubah/dibatalkan). Pastikan rekonsiliasi bank sudah cocok.", "Tutup buku").then(function () { run("tutupBuku", S.token, b).then(function () { toast("Buku ditutup 🔒"); ul(); if (boleh("honor")) bukaDrafSemua(b, null, true); }); }); };
     if ($("#buka")) $("#buka").onclick = function () { tanya("Buka kembali buku " + namaBulan(b) + "? Transaksi bulan ini dan sesudahnya bisa diubah lagi.", "Buka buku").then(function () { run("tutupBuku", S.token, b, true).then(function () { toast("Buku dibuka 🔓"); ul(); }); }); };
     $("#pdf").onclick = function () {
       var bt = this;
@@ -962,7 +1030,11 @@ function uAtur(el) {
       el.innerHTML = '<div class="grid g2" style="align-items:start"><div class="kartu col"><h3>🏦 Rekening</h3><p class="muted kecil">Rekening pertama = rekening utama (pemasukan otomatis masuk ke sini). Pisahkan nama dengan koma.</p><input id="ak" value="' + esc(c.akun.join(", ")) + '"' + (c.pemilik ? "" : " disabled") + '><h3 style="margin-top:8px">Saldo awal</h3><p class="muted kecil">Saldo saat mulai memakai aplikasi. Transaksi sebelum tanggal ini dianggap sudah termasuk saldo awal.</p>' +
         c.akun.map(function (a) { var s = c.saldoAwal[a] || {}; return '<div class="grid g2"><label>' + esc(a) + ' (Rp)<input type="number" data-sa="' + esc(a) + '" value="' + esc(s.jumlah || "") + '"' + (c.pemilik ? "" : " disabled") + '></label><label>Per tanggal<input type="date" data-st="' + esc(a) + '" value="' + esc(s.tanggal || "") + '"' + (c.pemilik ? "" : " disabled") + "></label></div>"; }).join("") +
         (c.pemilik ? '<button id="sRek" style="align-self:flex-start">Simpan rekening & saldo</button>' : '<span class="muted kecil">Hanya pemilik yang bisa mengubah rekening & saldo awal.</span>') +
-        '<p class="muted kecil">Tutup buku: ' + (c.tutup ? "sampai " + esc(namaBulan(c.tutup)) : "belum ada") + " (atur di tab Laba rugi & neraca).</p></div>" +
+        '<p class="muted kecil">Tutup buku: ' + (c.tutup ? "sampai " + esc(namaBulan(c.tutup)) : "belum ada") + " (atur di tab Laba rugi & neraca).</p>" +
+        '<h3 style="margin-top:8px">🗓 Jadwal payroll pengajar</h3><p class="muted kecil">Tiap bulan: pengajar melengkapi laporan sebelum tanggal tutup buku → tutup buku & draf payroll dikirim → pengajar konfirmasi di aplikasi sampai H-1 gajian → gajian. Jika gajian jatuh di Sabtu/Minggu/libur, otomatis maju ke hari kerja sebelumnya.</p>' +
+        '<div class="grid g2"><label>Tanggal tutup buku<input type="number" min="1" max="28" id="jTt" value="' + esc(c.jadwal ? c.jadwal.tutup : 3) + '"' + (c.pemilik ? "" : " disabled") + '></label><label>Tanggal gajian<input type="number" min="1" max="28" id="jGj" value="' + esc(c.jadwal ? c.jadwal.gajian : 10) + '"' + (c.pemilik ? "" : " disabled") + "></label></div>" +
+        '<label>Tanggal libur nasional <span class="muted">(opsional, pisahkan koma, format 2027-01-01)</span><input id="jLb" value="' + esc(c.jadwal ? c.jadwal.libur.join(", ") : "") + '"' + (c.pemilik ? "" : " disabled") + "></label>" +
+        (c.pemilik ? '<button class="g" id="sJdw" style="align-self:flex-start">Simpan jadwal payroll</button>' : "") + "</div>" +
         '<div class="kartu col"><h3>🎯 Target & anggaran bulanan</h3><label>Target pendapatan per bulan (Rp)<input id="tg" type="number" value="' + esc(c.target || "") + '"></label><b style="font-size:13px">Anggaran pengeluaran per kategori</b><div id="ag" class="col g6">' +
         ang.map(function (g, i) { return '<div class="row" style="flex-wrap:nowrap"><input data-gk="' + i + '" list="dka" value="' + esc(g.k) + '" placeholder="Kategori"><input data-gv="' + i + '" type="number" value="' + esc(g.v) + '" placeholder="Rp per bulan" style="width:160px"><button class="g xs" data-gx="' + i + '">✕</button></div>'; }).join("") +
         '</div><datalist id="dka"><option>Iklan & promosi</option><option>Langganan tools</option><option>Operasional</option><option>Gaji staf</option><option>Peralatan</option></datalist><button class="g sm" id="agTambah" style="align-self:flex-start">+ Kategori</button><button id="sAng" style="align-self:flex-start">Simpan target & anggaran</button></div></div>';
@@ -971,6 +1043,7 @@ function uAtur(el) {
       $$("[data-gx]", el).forEach(function (e) { e.onclick = function () { ang.splice(+e.dataset.gx, 1); gambar(); }; });
       $("#agTambah").onclick = function () { ang.push({ k: "", v: "" }); gambar(); };
       $("#sAng").onclick = function () { var o = {}; ang.forEach(function (g) { if (g.k.trim()) o[g.k.trim()] = g.v; }); tombol(this, run("simpanAturKeuangan", S.token, { anggaran: o, target: $("#tg").value })).then(function (r) { c = r; toast("Target & anggaran disimpan ✓"); }).catch(function () {}); };
+      if ($("#sJdw")) $("#sJdw").onclick = function () { tombol(this, run("simpanAturKeuangan", S.token, { jadwal: { tutup: $("#jTt").value, gajian: $("#jGj").value, libur: $("#jLb").value.split(",").map(function (x) { return x.trim(); }).filter(String) } })).then(function (r) { c = r; toast("Jadwal payroll disimpan ✓"); gambar(); }).catch(function () {}); };
       if ($("#sRek")) $("#sRek").onclick = function () {
         var akun = $("#ak").value.split(",").map(function (x) { return x.trim(); }).filter(String), bt = this;
         tombol(bt, run("simpanAturKeuangan", S.token, { akun: akun }).then(function (r) {
