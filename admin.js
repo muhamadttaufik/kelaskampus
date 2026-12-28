@@ -59,9 +59,10 @@ function vDash(el) {
       kartu("Siswa aktif", d.siswaAktif, "#/a/siswa") + kartu("Kelas aktif", d.kelasAktif, "#/a/kelas") + kartu("Calon siswa perlu follow-up", d.leadsBaru, "#/a/crm") + kartu("Event dibuka", d.eventMendatang, "#/a/event") + "</div>" +
       (S.pemilik && TOEFL_LINK ? '<a class="kartu klik row sp" href="' + esc(TOEFL_LINK) + '"' + (GABUNG ? "" : ' target="_blank" rel="noopener"') + ' style="margin-top:16px;text-decoration:none;color:inherit"><div class="col g6"><h3>🎯 TOEFL Prediction, Tes & Sekolah</h3><span class="muted">Pendaftar TOEFL, cek pembayaran, kirim link tes & sertifikat, batch sekolah, ELT, Bank Soal. ' + (GABUNG ? "Semua langsung dari aplikasi ini, tanpa login lagi." : "Dibuka di Admin Kelaskampus (akun Google kelaskampus.channel + PIN admin).") + '</span></div><span class="btn">Buka' + (GABUNG ? " →" : " ↗") + '</span></a>' : "") +
       (d.uang ? '<div class="kartu" style="margin-top:16px"><div class="row sp"><h3>Keuangan ' + namaBulan(d.uang.bulan) + '</h3><a href="#/a/uang">Lihat detail →</a></div><div class="grid g3" style="margin-top:10px"><div><span class="muted">Pemasukan</span><div class="harga" style="color:var(--hijau)">' + rp(d.uang.masuk) + '</div></div><div><span class="muted">Pengeluaran</span><div class="harga" style="color:var(--merah)">' + rp(d.uang.keluar) + '</div></div><div><span class="muted">Laba</span><div class="harga">' + rp(d.uang.laba) + "</div></div></div></div>" : "") +
-      '<div class="kartu" style="margin-top:16px"><h3>Kelas hari ini</h3>' + (d.sesiHari.length ? d.sesiHari.map(function (s) {
+      '<div class="kartu" style="margin-top:16px"><div class="row sp"><h3>Kelas hari ini</h3>' + (boleh("kelas") || boleh("siswa") ? '<button class="g sm" id="rmdDash">🔔 Reminder kelas (H-1)</button>' : "") + "</div>" + (d.sesiHari.length ? d.sesiHari.map(function (s) {
         return '<div class="sesi"><div class="no hari">' + s.tanggal.slice(11, 16) + '</div><div style="flex:1"><b>' + esc(s.kelas) + " · P" + s.no + '</b><br><span class="muted">' + esc(s.judul) + " · " + esc(s.pengajar || "-") + "</span></div>" + pill(s.status) + "</div>";
       }).join("") : '<div class="kosong">Tidak ada kelas terjadwal hari ini.</div>') + "</div>";
+    if ($("#rmdDash")) $("#rmdDash").onclick = function () { bukaReminder(); };
   }).catch(gagal(el));
 }
 
@@ -149,13 +150,14 @@ function vSiswaDetail(el, id) {
 // ================= KELAS =================
 function vKelas(el, p) {
   if (p[0]) return vKelasDetail(el, p[0]);
-  el.innerHTML = kepala("Kelas & sesi", "Kelas aktif, jadwal, dan pengajar.", '<button class="sm" id="baru">+ Kelas baru</button>') + '<div id="isi" class="grid g2"><div class="kosong">Memuat…</div></div>';
+  el.innerHTML = kepala("Kelas & sesi", "Kelas aktif, jadwal, dan pengajar.", '<div class="row g6"><button class="g sm" id="rmd">🔔 Reminder kelas</button><button class="sm" id="baru">+ Kelas baru</button></div>') + '<div id="isi" class="grid g2"><div class="kosong">Memuat…</div></div>';
   run("kelasList", S.token).then(function (l) {
     $("#isi").innerHTML = l.length ? l.map(function (k) {
       return '<a class="kartu klik col" href="#/a/kelas/' + k.id + '" style="text-decoration:none;color:inherit"><div class="row sp"><span class="pill biru">' + esc(k.tipe) + "</span>" + pill(k.status) + "</div><h3>" + esc(k.nama) + '</h3><span class="muted">' + esc(k.pengajar || "Belum ada pengajar") + (k.jadwal ? " · " + esc(k.jadwal) : "") + '</span><div class="bar"><i style="width:' + (k.pertemuan ? Math.round(k.selesai / k.pertemuan * 100) : 0) + '%"></i></div><div class="row sp"><span class="muted">' + k.selesai + "/" + (k.pertemuan || k.sesi) + " sesi selesai</span><span class='muted'>👥 " + k.siswa + "/" + k.kapasitas + "</span></div></a>";
     }).join("") : '<div class="kosong">Belum ada kelas. Klik "+ Kelas baru".</div>';
   }).catch(gagal($("#isi")));
   $("#baru").onclick = function () { formKelas(null, function (r) { location.hash = "#/a/kelas/" + r.id; }); };
+  $("#rmd").onclick = function () { bukaReminder(); };
 }
 function formKelas(k, selesai) {
   Promise.all([run("pengajarList", S.token).catch(function () { return []; }), run("programList", S.token).catch(function () { return []; })]).then(function (r) {
@@ -368,16 +370,20 @@ function vPengajar(el) {
 // ================= HONOR =================
 function vHonor(el, p) {
   var b = /^\d{4}-\d{2}$/.test(p[0] || "") ? p[0] : bulanIni();
-  el.innerHTML = kepala("Honor pengajar", "Dihitung per bulan kalender dari sesi berstatus Terlaksana (laporan lengkap).", '<a class="btn g sm" href="#/a/honor/' + geserBulan(b, -1) + '">‹</a><b style="min-width:130px;text-align:center">' + namaBulan(b) + '</b><a class="btn g sm" href="#/a/honor/' + geserBulan(b, 1) + '">›</a>') + '<div id="isi"><div class="kosong">Memuat…</div></div>';
+  el.innerHTML = kepala("Honor pengajar", "Dihitung per bulan kalender dari sesi berstatus Terlaksana (laporan lengkap). Alur: Draf payroll → pengajar cek → Payroll final (otomatis tercatat di Keuangan).", '<a class="btn g sm" href="#/a/honor/' + geserBulan(b, -1) + '">‹</a><b style="min-width:130px;text-align:center">' + namaBulan(b) + '</b><a class="btn g sm" href="#/a/honor/' + geserBulan(b, 1) + '">›</a>') + '<div id="isi"><div class="kosong">Memuat…</div></div>';
   run("honor", S.token, b).then(function (h) {
     $("#isi").innerHTML = '<div class="grid g2">' + (h.rekap.length ? h.rekap.map(function (r) {
       return '<div class="kartu col"><div class="row sp"><h3>' + esc(r.nama) + "</h3>" + (r.belum ? '<span class="pill kuning">Belum dibayar ' + rp(r.belum) + "</span>" : r.sesi ? '<span class="pill hijau">Lunas</span>' : "") + '</div><div class="grid g3"><div><span class="muted">Sesi terlaksana</span><div class="tebal">' + r.sesi + '</div></div><div><span class="muted">Total honor</span><div class="tebal">' + rp(r.total) + '</div></div><div><span class="muted">Belum lapor</span><div class="tebal" style="color:' + (r.belumLapor ? "var(--merah)" : "inherit") + '">' + r.belumLapor + "</div></div></div>" +
-        '<div class="row g6">' + (r.belumSesi ? '<button class="ok sm" data-bayar="' + esc(r.pengajarId) + '">Tandai dibayar (' + rp(r.belum) + ")</button>" : "") + '<button class="g sm" data-slip="' + esc(r.pengajarId) + '">Slip honor</button></div></div>';
+        (r.payroll ? '<div class="kecil muted">' + (r.payroll.draf ? "📄 Draf dikirim " + tglPendek(r.payroll.draf) + (r.payroll.gajian && !r.payroll.final ? " · gajian " + tglPendek(r.payroll.gajian) : "") : "") + (r.payroll.final ? (r.payroll.draf ? " · " : "") + "✅ Final dikirim " + tglPendek(r.payroll.final) : "") + "</div>" : "") +
+        '<div class="row g6">' + (r.sesi ? '<button class="g sm" data-pdraf="' + esc(r.pengajarId) + '">📄 Draf payroll</button><button class="ok sm" data-pfinal="' + esc(r.pengajarId) + '">✅ Payroll final</button>' : "") + '<button class="g sm" data-slip="' + esc(r.pengajarId) + '">Slip cetak</button></div></div>';
     }).join("") : '<div class="kosong">Belum ada sesi bulan ini.</div>') + "</div>" +
       '<div class="kartu" style="margin-top:14px;padding:6px 12px"><div class="row sp" style="padding:8px 4px"><h3>Rincian sesi</h3><button class="g sm" id="csv">Unduh CSV</button></div><div class="tabel"><table><tr><th>Tanggal</th><th>Kelas</th><th>Pengajar</th><th>Jenis</th><th>Status</th><th class="kanan">Tarif</th></tr>' +
       h.sesi.map(function (s) { return "<tr><td>" + tgl(s.tanggal) + "</td><td><b>" + esc(s.kelas) + '</b><br><span class="muted">P' + s.no + " · " + esc(s.judul) + "</span></td><td>" + esc(s.pengajar) + "</td><td>" + esc(s.jenis) + "</td><td>" + pill(s.status) + (s.status === "Terlaksana" ? " " + pill(s.honor) : "") + '</td><td class="kanan">' + (s.status === "Terlaksana" ? rp(s.tarif) : "-") + "</td></tr>"; }).join("") + "</table></div></div>";
     $$("[data-bayar]", el).forEach(function (x) { x.onclick = function () { tanya("Tandai semua honor sesi terlaksana bulan ini sebagai dibayar? Pengeluaran otomatis tercatat di Keuangan.", "Tandai dibayar").then(function () { run("tandaiDibayar", S.token, b, x.dataset.bayar).then(function (r) { toast(r.n + " sesi ditandai dibayar ✓"); vHonor(el, p); }); }); }; });
     $$("[data-slip]", el).forEach(function (x) { x.onclick = function () { slipHonor(h, x.dataset.slip); }; });
+    var cari = function (g) { return h.rekap.filter(function (r) { return String(r.pengajarId) === String(g); })[0]; }, ulang = function () { vHonor(el, p); };
+    $$("[data-pdraf]", el).forEach(function (x) { x.onclick = function () { payrollDraf(h, cari(x.dataset.pdraf), ulang); }; });
+    $$("[data-pfinal]", el).forEach(function (x) { x.onclick = function () { payrollFinal(h, cari(x.dataset.pfinal), ulang); }; });
     $("#csv").onclick = function () { unduhCSV("honor-" + b + ".csv", [["Tanggal", "Kelas", "Sesi", "Judul", "Pengajar", "Jenis", "Status", "Honor", "Tarif"]].concat(h.sesi.map(function (s) { return [s.tanggal, s.kelas, s.no, s.judul, s.pengajar, s.jenis, s.status, s.honor, s.status === "Terlaksana" ? s.tarif : 0]; }))); };
   }).catch(gagal($("#isi")));
 }
@@ -390,6 +396,198 @@ var slipHonor = window.slipHonor = function (h, gid) {
     ss.map(function (s) { return "<tr><td>" + esc(s.tanggal) + "</td><td>" + esc(s.kelas) + "</td><td>P" + s.no + " " + esc(s.judul) + "</td><td>" + esc(s.jenis) + "</td><td class='k'>" + rp(s.tarif) + "</td></tr>"; }).join("") +
     "<tr><th colspan='4'>Total (" + ss.length + " sesi)</th><th class='k'>" + rp(r.total) + "</th></tr><tr><td colspan='4'>Sudah dibayar</td><td class='k'>" + rp(r.dibayar) + "</td></tr><tr><td colspan='4'>Belum dibayar</td><td class='k'>" + rp(r.belum) + "</td></tr></table><p style='margin-top:30px'>Kelaskampus Academy · dicetak " + new Date().toLocaleDateString("id-ID") + "</p><script>setTimeout(function(){print()},400)<\/script></body></html>");
   w.document.close();
+};
+
+// ================= PAYROLL (draf → cek pengajar → final) =================
+var PDF_LIB = ["https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", "https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"];
+var PENANDA = { nama: "Muhammad Taufik, S.S., M.Pd., Gr.", jabatan: "Founder Kelaskampus Academy" };
+var _pdfSiap = null;
+function muatPdf() {
+  if (_pdfSiap) return _pdfSiap;
+  function skrip(u) { return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = u; s.onload = ok; s.onerror = function () { no(new Error("Gagal memuat pembuat PDF. Cek koneksi internet.")); }; document.head.appendChild(s); }); }
+  _pdfSiap = skrip(PDF_LIB[0]).then(function () { return skrip(PDF_LIB[1]); }).catch(function (e) { _pdfSiap = null; throw e; });
+  return _pdfSiap;
+}
+function gambarData(src) {
+  return fetch(src).then(function (r) { if (!r.ok) throw new Error("x"); return r.blob(); }).then(function (b) {
+    return new Promise(function (ok) { var f = new FileReader(); f.onload = function () { var i = new Image(); i.onload = function () { ok({ d: f.result, w: i.width, h: i.height }); }; i.onerror = function () { ok(null); }; i.src = f.result; }; f.readAsDataURL(b); });
+  }).catch(function () { return null; });
+}
+function tglPanjang(s) { if (!s) return "-"; var d = new Date(String(s).slice(0, 10) + "T00:00:00"); return isNaN(d) ? s : d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
+function tglPendek(s) { if (!s) return "-"; var d = new Date(String(s).slice(0, 10) + "T00:00:00"); return isNaN(d) ? s : d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }); }
+function tambahHari(s, n) { var d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+
+// o = { tahap: "draf"|"final", r: rekap pengajar, sesi: [sesi terlaksana], bulan, gajian, batas, catatan, bayar }
+function buatPayrollPdf(o) {
+  return Promise.all([muatPdf(), gambarData("img/full-white.png"), gambarData("img/ttd.png")]).then(function (x) {
+    var logo = x[1], ttd = x[2], J = window.jspdf.jsPDF, doc = new J({ unit: "mm", format: "a4" }), W = 210, final = o.tahap === "final";
+    var NAVY = [11, 31, 58], BIRU = [21, 90, 176], ABU = [92, 107, 128], aksen = final ? [22, 128, 61] : [217, 119, 6];
+    var total = o.sesi.reduce(function (n, s) { return n + s.tarif; }, 0);
+    // kepala
+    doc.setFillColor.apply(doc, NAVY); doc.rect(0, 0, W, 34, "F");
+    if (logo) { var lh = 12, lw = logo.w / logo.h * lh; doc.addImage(logo.d, "PNG", 14, 11, lw, lh); } else { doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.text("Kelaskampus Academy", 14, 19); }
+    doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.text("PAYROLL PENGAJAR", W - 14, 16, { align: "right" });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.text("Periode " + namaBulan(o.bulan), W - 14, 23, { align: "right" });
+    // label status
+    var lab = final ? "FINAL  -  SUDAH DIBAYAR" : "DRAF  -  MOHON DICEK";
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255);
+    doc.setFillColor.apply(doc, aksen); doc.roundedRect(14, 40, doc.getTextWidth(lab) + 10, 8, 2, 2, "F"); doc.text(lab, 19, 45.3);
+    // identitas
+    var y = 57; doc.setTextColor.apply(doc, NAVY);
+    function baris(k, v) { doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor.apply(doc, ABU); doc.text(k, 14, y); doc.setTextColor.apply(doc, NAVY); doc.setFont("helvetica", "bold"); doc.text(String(v), 60, y); y += 6.5; }
+    baris("Nama pengajar", o.r.nama);
+    baris("Periode mengajar", namaBulan(o.bulan));
+    baris("Tanggal dokumen", tglPendek(hariIni()));
+    if (final) baris("Tanggal pembayaran", tglPendek(o.bayar || hariIni())); else { baris("Rencana gajian", tglPendek(o.gajian)); baris("Batas konfirmasi", tglPendek(o.batas)); }
+    // ringkasan
+    y += 2; var kw = (W - 28 - 8) / 3, kartu = [["Sesi terlaksana", String(o.sesi.length)], ["Kelas diajar", String(Object.keys(o.sesi.reduce(function (m, s) { m[s.kelas] = 1; return m; }, {})).length)], [final ? "Total dibayarkan" : "Total honor", rp(total)]];
+    kartu.forEach(function (k, i) {
+      var kx = 14 + i * (kw + 4); doc.setFillColor(i === 2 ? 235 : 244, i === 2 ? 243 : 246, i === 2 ? 255 : 250); doc.roundedRect(kx, y, kw, 20, 2, 2, "F");
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor.apply(doc, ABU); doc.text(k[0], kx + 5, y + 7);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(i === 2 ? 14 : 13); doc.setTextColor.apply(doc, i === 2 ? BIRU : NAVY); doc.text(k[1], kx + 5, y + 15.5);
+    });
+    y += 28;
+    // per kelas
+    var pk = {}; o.sesi.forEach(function (s) { var k = pk[s.kelas] = pk[s.kelas] || { kelas: s.kelas, jenis: s.jenis, n: 0, tarif: {}, sub: 0 }; k.n++; k.sub += s.tarif; k.tarif[s.tarif] = 1; });
+    var gaya = { font: "helvetica", fontSize: 9, textColor: NAVY, cellPadding: 2.4, lineColor: [226, 232, 240], lineWidth: 0.2 }, kepalaT = { fillColor: NAVY, textColor: 255, fontStyle: "bold" };
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor.apply(doc, NAVY); doc.text("Rincian per kelas", 14, y); y += 2;
+    doc.autoTable({ startY: y, margin: { left: 14, right: 14 }, styles: gaya, headStyles: kepalaT,
+      head: [["Kelas", "Jenis", "Sesi", "Tarif per sesi", "Subtotal"]],
+      body: Object.keys(pk).map(function (k) { var v = pk[k]; return [v.kelas, v.jenis || "-", String(v.n), Object.keys(v.tarif).map(rp).join(" / "), rp(v.sub)]; }),
+      foot: [[{ content: "Total", colSpan: 4, styles: { halign: "right" } }, rp(total)]], footStyles: { fillColor: [235, 243, 255], textColor: NAVY, fontStyle: "bold" },
+      columnStyles: { 2: { halign: "center" }, 3: { halign: "right" }, 4: { halign: "right" } },
+      didParseCell: function (c) { if (c.section === "head" && c.column.index >= 3) c.cell.styles.halign = "right"; if (c.section === "head" && c.column.index === 2) c.cell.styles.halign = "center"; } });
+    y = doc.lastAutoTable.finalY + 9;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text("Rincian per sesi", 14, y); y += 2;
+    doc.autoTable({ startY: y, margin: { left: 14, right: 14 }, styles: gaya, headStyles: kepalaT,
+      head: [["No", "Tanggal", "Kelas", "Pertemuan", "Honor"]],
+      body: o.sesi.map(function (s, i) { return [String(i + 1), tglPendek(s.tanggal) + (s.tanggal.length > 10 ? ", " + s.tanggal.slice(11, 16) : ""), s.kelas, "P" + s.no + (s.judul ? " - " + s.judul : ""), rp(s.tarif)]; }),
+      columnStyles: { 0: { halign: "center", cellWidth: 10 }, 4: { halign: "right" } },
+      didParseCell: function (c) { if (c.section === "head" && c.column.index === 4) c.cell.styles.halign = "right"; } });
+    y = doc.lastAutoTable.finalY + 9;
+    if (y > 240) { doc.addPage(); y = 20; }
+    // catatan
+    var cat = final
+      ? ["Honor di atas sudah dibayarkan pada " + tglPendek(o.bayar || hariIni()) + "."].concat(o.catatan ? ["Catatan: " + o.catatan] : []).concat(["Terima kasih atas dedikasinya mengajar di Kelaskampus Academy."])
+      : ["Mohon dicek kesesuaian jumlah sesi dan honor di atas.", "Jika ada sesi yang belum tercatat atau ada perbedaan, mohon kabari admin paling lambat " + tglPendek(o.batas) + ".", "Jika tidak ada perubahan, payroll final dan pembayaran dikirim pada " + tglPendek(o.gajian) + "."]
+        .concat(o.r.belumLapor ? ["Ada " + o.r.belumLapor + " sesi yang laporannya belum diisi, sehingga belum dihitung. Mohon lengkapi laporannya di aplikasi."] : []).concat(o.catatan ? ["Catatan: " + o.catatan] : []);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor.apply(doc, NAVY); doc.text("Catatan", 14, y); y += 5.5;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
+    cat.forEach(function (c) { var l = doc.splitTextToSize("- " + c, W - 28); doc.text(l, 14, y); y += l.length * 4.8; });
+    // tanda tangan (final)
+    if (final) {
+      if (y > 235) { doc.addPage(); y = 20; }
+      y += 6; var tx = W - 14 - 60;
+      doc.setTextColor.apply(doc, ABU); doc.text("Cikarang, " + tglPendek(o.bayar || hariIni()), tx, y);
+      if (ttd) { var th = 18, tw = ttd.w / ttd.h * th; doc.addImage(ttd.d, "PNG", tx, y + 2, Math.min(tw, 55), th); }
+      doc.setTextColor.apply(doc, NAVY); doc.setFont("helvetica", "bold"); doc.text(PENANDA.nama, tx, y + 26); doc.setFont("helvetica", "normal"); doc.setTextColor.apply(doc, ABU); doc.text(PENANDA.jabatan, tx, y + 31);
+    }
+    // tanda air DRAF + kaki halaman
+    var hal = doc.getNumberOfPages();
+    for (var i = 1; i <= hal; i++) {
+      doc.setPage(i);
+      if (!final) { doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.07 })); doc.setFont("helvetica", "bold"); doc.setFontSize(110); doc.setTextColor.apply(doc, aksen); doc.text("DRAF", 105, 190, { align: "center", angle: 35 }); doc.restoreGraphicsState(); }
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor.apply(doc, ABU);
+      doc.text("Kelaskampus Academy  |  Dokumen dibuat otomatis dari aplikasi Kelaskampus", 14, 289); doc.text("Hal " + i + "/" + hal, W - 14, 289, { align: "right" });
+    }
+    var nama = "Payroll " + (final ? "FINAL" : "DRAF") + " - " + o.r.nama.replace(/[\\/:*?"<>|]/g, "") + " - " + namaBulan(o.bulan) + ".pdf";
+    return { blob: doc.output("blob"), nama: nama, total: total };
+  });
+}
+function pesanPayroll(o, total) {
+  var sapa = (/^(Ms|Mr|Mrs|Miss|Bu|Pak)\.?\s/i.test(o.r.nama) ? "Halo " + o.r.nama : "Halo Kak " + o.r.nama.split(" ")[0]) + " 👋\n\n";
+  if (o.tahap === "final") return sapa + "Honor mengajar Kakak di Kelaskampus untuk periode *" + namaBulan(o.bulan) + "* sebesar *" + rp(total) + "* (" + o.sesi.length + " sesi) sudah kami bayarkan pada " + tglPendek(o.bayar || hariIni()) + ".\n\nTerlampir payroll final sebagai bukti" + (o.catatan ? " (" + o.catatan + ")" : "") + ".\n\nTerima kasih banyak atas dedikasinya mengajar di Kelaskampus 🙏\n\nSalam,\nKelaskampus Academy";
+  return sapa + "Berikut *draf payroll* honor mengajar Kakak di Kelaskampus untuk periode *" + namaBulan(o.bulan) + "*:\n• " + o.sesi.length + " sesi terlaksana\n• Total honor: *" + rp(total) + "*\n\nRincian per kelas dan per sesi ada di PDF terlampir. Mohon dicek ya, Kak. Jika ada sesi yang belum tercatat atau ada perbedaan, mohon kabari paling lambat *" + tglPendek(o.batas) + "*.\n\nJika tidak ada perubahan, payroll final dan pembayaran akan dikirim pada " + tglPendek(o.gajian) + ".\n\nTerima kasih 🙏\nKelaskampus Academy";
+}
+// jendela kirim: bagikan file (HP), unduh, WhatsApp, email, salin pesan
+function kirimDokumen(judul, f, pesan, wa, email, subjek) {
+  var url = URL.createObjectURL(f.blob), file = null;
+  try { file = new File([f.blob], f.nama, { type: "application/pdf" }); } catch (e) {}
+  var bisaShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+  var m = modal('<div class="row sp"><h2 style="font-size:18px">' + esc(judul) + '</h2><button class="g sm" data-tutup>Tutup</button></div>' +
+    '<div class="kartu row sp" style="padding:10px 12px"><span class="kecil">📄 <b>' + esc(f.nama) + '</b></span><a class="btn g xs" style="min-height:28px" href="' + url + '" download="' + esc(f.nama) + '" id="dl">Unduh PDF</a></div>' +
+    '<label>Pesan <span class="muted">(bisa diedit)</span><textarea id="psn" rows="11">' + esc(pesan) + "</textarea></label>" +
+    '<div class="col g6">' + (bisaShare ? '<button id="share">📤 Bagikan PDF + pesan (WhatsApp / email / lainnya)</button>' : "") +
+    '<div class="row g6"><a class="btn ok" id="wa" target="_blank" rel="noopener" href="#">💬 Buka WhatsApp</a><a class="btn g" id="em" href="#">✉️ Email</a><button class="g" id="salin">Salin pesan</button></div>' +
+    '<p class="muted kecil">WhatsApp Web dan email tidak bisa melampirkan file otomatis: unduh PDF dulu, lalu lampirkan di chat/email.' + (wa ? "" : " Nomor WhatsApp pengajar belum diisi di menu Pengajar.") + "</p></div>");
+  function teks() { return $("#psn", m).value; }
+  $("#wa", m).onclick = function () { this.href = wa ? waLink(wa, teks()) : "https://wa.me/?text=" + encodeURIComponent(teks()); $("#dl", m).click(); };
+  $("#em", m).onclick = function () { this.href = "mailto:" + encodeURIComponent(email || "") + "?subject=" + encodeURIComponent(subjek) + "&body=" + encodeURIComponent(teks().replace(/\*/g, "")); $("#dl", m).click(); };
+  $("#salin", m).onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(teks()) : Promise.reject()).then(function () { toast("Pesan disalin ✓"); }, function () { $("#psn", m).select(); document.execCommand("copy"); toast("Pesan disalin ✓"); }); };
+  if ($("#share", m)) $("#share", m).onclick = function () { navigator.share({ files: [file], title: f.nama, text: teks() }).catch(function () {}); };
+  return m;
+}
+function sesiPayroll(h, gid) { return h.sesi.filter(function (s) { return String(s.pengajarId) === String(gid) && s.status === "Terlaksana"; }); }
+function payrollDraf(h, r, ulang) {
+  var py = r.payroll || {}, gaj = py.gajian && !py.final ? py.gajian : tambahHari(hariIni(), 7);
+  var m = modal('<h2 style="font-size:18px">Draf payroll · ' + esc(r.nama) + '</h2><p class="muted kecil">Dikirim ke pengajar untuk dicek dulu (biasanya 1 minggu sebelum gajian). Honor dihitung otomatis dari ' + r.sesi + " sesi terlaksana " + namaBulan(h.bulan) + ": <b>" + rp(r.total) + "</b>." + (r.belumLapor ? ' <span style="color:var(--merah)">' + r.belumLapor + " sesi belum dilaporkan (belum dihitung).</span>" : "") + '</p>' +
+    '<div class="grid g2"><label>Rencana gajian<input id="gj" type="date" value="' + gaj + '"></label><label>Batas konfirmasi<input id="bt" type="date" value="' + tambahHari(gaj, -1) + '"></label></div>' +
+    '<label>Catatan di PDF <span class="muted">(opsional)</span><input id="ct" placeholder="mis. termasuk 1 sesi pengganti"></label><div class="row sp"><span></span><div class="row"><button class="g" data-tutup>Batal</button><button id="y">Buat PDF & pesan</button></div></div>');
+  $("#gj", m).onchange = function () { $("#bt", m).value = tambahHari(this.value, -1); };
+  $("#y", m).onclick = function () {
+    if (!r.sesi) return toast("Belum ada sesi terlaksana bulan ini.", true);
+    var o = { tahap: "draf", r: r, sesi: sesiPayroll(h, r.pengajarId), bulan: h.bulan, gajian: $("#gj", m).value, batas: $("#bt", m).value, catatan: $("#ct", m).value.trim() };
+    tombol(this, buatPayrollPdf(o).then(function (f) {
+      return run("payrollCatat", S.token, h.bulan, r.pengajarId, "draf", { total: f.total, sesi: o.sesi.length, gajian: o.gajian }).then(function () { return f; });
+    })).then(function (f) { m.remove(); kirimDokumen("Kirim draf payroll", f, pesanPayroll(o, f.total), r.wa, r.email, "Draf Payroll Kelaskampus - " + namaBulan(h.bulan)); if (ulang) ulang(); }).catch(function (e) { if (e && /PDF/.test(e.message)) toast(e.message, true); });
+  };
+}
+function payrollFinal(h, r, ulang) {
+  var m = modal('<h2 style="font-size:18px">Payroll final · ' + esc(r.nama) + '</h2><p class="muted kecil">Dikirim setelah pengajar mengecek draf dan honor dibayarkan.' + (r.payroll && r.payroll.draf ? " Draf dikirim " + tglPendek(r.payroll.draf) + "." : ' <span style="color:var(--kuning)">Draf belum pernah dikirim.</span>') + "</p>" +
+    '<div class="grid g2"><div class="stat"><span class="muted">Total honor (' + r.sesi + ' sesi)</span><b>' + rp(r.total) + '</b></div><div class="stat"><span class="muted">Belum dibayar</span><b style="color:' + (r.belum ? "var(--kuning)" : "var(--hijau)") + '">' + rp(r.belum) + "</b></div></div>" +
+    '<label>Tanggal pembayaran<input id="tb" type="date" value="' + hariIni() + '"></label>' +
+    (r.belum ? '<label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" id="cat" checked style="width:auto;margin-top:3px"><span>Tandai ' + r.belumSesi + " sesi sebagai dibayar & catat <b>" + rp(r.belum) + "</b> di Keuangan (pengeluaran: Honor pengajar)</span></label>" +
+      '<label>Bukti transfer <span class="muted">(opsional · foto atau PDF)</span><input id="bkf" type="file" accept="image/*,application/pdf"></label>' : '<p class="kecil" style="color:var(--hijau)">✓ Semua sesi bulan ini sudah tercatat dibayar.</p>') +
+    '<label>Catatan <span class="muted">(opsional, ikut di PDF & Keuangan)</span><input id="ct" placeholder="mis. ditransfer ke BCA a.n. ' + esc(r.nama) + '"></label><div class="row sp"><span></span><div class="row"><button class="g" data-tutup>Batal</button><button id="y">Buat payroll final</button></div></div>');
+  $("#y", m).onclick = function () {
+    if (!r.sesi) return toast("Belum ada sesi terlaksana bulan ini.", true);
+    var b = this, catat = $("#cat", m) && $("#cat", m).checked, f0 = $("#bkf", m) && $("#bkf", m).files[0], cttn = $("#ct", m).value.trim(), opsi = { catatan: cttn };
+    tombol(b, (catat && f0 ? bacaFile(f0).then(function (u) { opsi.file = u; opsi.namaFile = f0.name; }, function (e) { toast(e.message, true); throw e; }) : Promise.resolve())
+      .then(function () { return catat ? run("tandaiDibayar", S.token, h.bulan, r.pengajarId, opsi) : null; })
+      .then(function () { return run("honor", S.token, h.bulan); })
+      .then(function (h2) {
+        var r2 = h2.rekap.filter(function (x) { return String(x.pengajarId) === String(r.pengajarId); })[0] || r;
+        var o = { tahap: "final", r: r2, sesi: sesiPayroll(h2, r.pengajarId), bulan: h.bulan, bayar: $("#tb", m).value, catatan: cttn };
+        return buatPayrollPdf(o).then(function (f) { return run("payrollCatat", S.token, h.bulan, r.pengajarId, "final", { total: f.total, sesi: o.sesi.length, gajian: o.bayar, catatan: cttn }).then(function () { return [o, f]; }); });
+      })).then(function (x) { m.remove(); if (catat) toast("Honor dicatat di Keuangan ✓"); kirimDokumen("Kirim payroll final", x[1], pesanPayroll(x[0], x[1].total), r.wa, r.email, "Payroll Kelaskampus - " + namaBulan(h.bulan)); if (ulang) ulang(); }).catch(function (e) { if (e && /PDF/.test(e.message)) toast(e.message, true); });
+  };
+}
+
+// ================= REMINDER KELAS (H-1 / hari ini) =================
+function jamTambah(hm, menit) { var p = hm.split(":"), t = (+p[0]) * 60 + (+p[1]) + menit; return String(Math.floor(t / 60) % 24).padStart(2, "0") + "." + String(t % 60).padStart(2, "0"); }
+function pesanReminder(s, sw) {
+  var hari = s.tanggal.slice(0, 10), kapan = hari === hariIni() ? "hari ini" : hari === tambahHari(hariIni(), 1) ? "besok" : "pada";
+  var jm = s.tanggal.slice(11, 16), jam = jm ? jm.replace(":", ".") + "–" + jamTambah(jm, s.durasi) + " WIB" : "(jam menyusul)";
+  return "Halo " + (sw.nama || "Kak") + " 👋\n\nPengingat: " + kapan + " ada kelas Kelaskampus ya.\n\n📚 " + s.kelas + "\n📝 Pertemuan " + s.no + (s.judul ? ": " + s.judul : "") + "\n🗓 " + tglPanjang(hari) + "\n⏰ " + jam + (s.pengajar ? "\n👩‍🏫 Pengajar: " + s.pengajar : "") +
+    "\n🔗 Link kelas (Google Meet): " + (s.meet ? (/^https?:\/\//i.test(s.meet) ? s.meet : "https://" + s.meet) : "akan dikirim menyusul") + "\n\nMohon masuk 5 menit sebelum kelas dimulai dan siapkan alat tulis ya. Kalau berhalangan hadir, kabari kami sebelum kelas. Sampai jumpa di kelas! 🙌\n\nKelaskampus Academy";
+}
+var bukaReminder = window.bukaReminder = function (tanggal) {
+  tanggal = tanggal || tambahHari(hariIni(), 1);
+  var m = modal('<div class="row sp"><h2 style="font-size:18px">🔔 Reminder kelas</h2><button class="g sm" data-tutup>Tutup</button></div>' +
+    '<div class="row g6"><button class="g sm" data-hr="0">Hari ini</button><button class="g sm" data-hr="1">Besok (H-1)</button><input id="tgr" type="date" value="' + tanggal + '" style="max-width:170px"></div><div id="rl" class="col g6"><div class="kosong">Memuat…</div></div>', 720);
+  function muat(t) {
+    $("#tgr", m).value = t; $$("[data-hr]", m).forEach(function (b) { b.className = (tambahHari(hariIni(), +b.dataset.hr) === t ? "" : "g ") + "sm"; });
+    $("#rl", m).innerHTML = '<div class="kosong">Memuat…</div>';
+    run("reminderSesi", S.token, t).then(function (l) {
+      $("#rl", m).innerHTML = l.length ? l.map(function (s, i) {
+        var jm = s.tanggal.slice(11, 16);
+        return '<div class="kartu col g6"><div class="row sp"><div><b>' + esc(s.kelas) + '</b><br><span class="muted kecil">P' + s.no + " · " + esc(s.judul || "") + " · " + (jm ? jm.replace(":", ".") + "–" + jamTambah(jm, s.durasi) + " WIB" : "jam belum diatur") + " · " + esc(s.pengajar || "-") + "</span></div>" + (s.meet ? '<span class="pill hijau">Link Meet ada</span>' : '<span class="pill merah">Link Meet kosong</span>') + "</div>" +
+          (s.siswa.length ? s.siswa.map(function (sw, j) {
+            return '<div class="row sp" style="border-top:1px solid var(--garis,#e2e8f0);padding-top:8px"><span>' + esc(sw.nama || "-") + ' <span class="muted kecil">' + esc(sw.wa || "tanpa WA") + '</span></span><div class="row g6"><button class="g xs" data-lihat="' + i + "-" + j + '">Lihat pesan</button>' + (sw.wa ? '<a class="btn ok xs" style="min-height:28px" target="_blank" rel="noopener" data-kirim="' + i + "-" + j + '" href="' + waLink(sw.wa, pesanReminder(s, sw)) + '">Kirim WA</a>' : "") + "</div></div>";
+          }).join("") : '<span class="muted kecil">Belum ada siswa di kelas ini.</span>') + "</div>";
+      }).join("") : '<div class="kosong">Tidak ada kelas pada ' + tglPanjang(t) + ".</div>";
+      $$("[data-lihat]", m).forEach(function (b) { b.onclick = function () {
+        var ij = b.dataset.lihat.split("-"), s = l[+ij[0]], sw = s.siswa[+ij[1]];
+        var m2 = modal('<h2 style="font-size:17px">Pesan untuk ' + esc(sw.nama) + '</h2><textarea id="pr" rows="14">' + esc(pesanReminder(s, sw)) + '</textarea><div class="row sp"><button class="g" id="sl">Salin</button><div class="row"><button class="g" data-tutup>Tutup</button>' + (sw.wa ? '<a class="btn ok" target="_blank" rel="noopener" id="kw" href="#">Kirim WA</a>' : "") + "</div></div>");
+        $("#sl", m2).onclick = function () { $("#pr", m2).select(); document.execCommand("copy"); toast("Pesan disalin ✓"); };
+        if ($("#kw", m2)) $("#kw", m2).onclick = function () { this.href = waLink(sw.wa, $("#pr", m2).value); };
+      }; });
+      $$("[data-kirim]", m).forEach(function (a) { a.addEventListener("click", function () { a.textContent = "Terkirim ✓"; a.className = "btn g xs"; }); });
+    }).catch(gagal($("#rl", m)));
+  }
+  $$("[data-hr]", m).forEach(function (b) { b.onclick = function () { muat(tambahHari(hariIni(), +b.dataset.hr)); }; });
+  $("#tgr", m).onchange = function () { if (this.value) muat(this.value); };
+  muat(tanggal);
 };
 
 // --- Pemasukan TOEFL perorangan & Sekolah (dibaca dari server TOEFL, HANYA BACA; khusus pemilik) ---
