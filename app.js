@@ -143,7 +143,7 @@ function render() {
     if (!S.token || S.peran !== butuh) { location.hash = "#/masuk"; return; }
     var fnR = ROUTES[bag]; if (fnR) return fnR(p.slice(1));
   }
-  var f = { "": pubBeranda, program: pubProgram, event: pubEvent, status: pubStatus, sertifikat: pubSertifikat, masuk: halMasuk }[bag] || pubBeranda;
+  var f = { "": pubBeranda, program: pubProgram, event: pubEvent, status: pubStatus, sertifikat: pubSertifikat, kuitansi: pubKuitansi, masuk: halMasuk }[bag] || pubBeranda;
   f(p.slice(1));
 }
 window.render = render;
@@ -290,6 +290,20 @@ function pubSertifikat(p) {
     window.onbeforeprint = function () { sr.style.transform = ""; sw.style.height = ""; }; window.onafterprint = pas;
     $("#cetak").onclick = function () { window.print(); };
   }).catch(function (e) { $(".wrap").innerHTML = '<div class="info merah">' + esc(e.message) + ' Pastikan kode ditulis lengkap, contoh KKC-1234.</div><a href="#/">← Beranda</a>'; });
+}
+
+function pubKuitansi(p) {
+  app().innerHTML = pubTop() + '<div class="wrap col g16"><div class="kosong">Memeriksa kuitansi…</div></div>';
+  api("cekKuitansi", p[0]).then(function (q) {
+    var batal = q.status === "Batal";
+    $(".wrap").innerHTML = '<div class="info ' + (batal ? "merah" : "hijau") + ' noprint">' + (batal ? "Kuitansi ini sudah DIBATALKAN." : "✓ Kuitansi asli dari Kelaskampus Academy.") + '</div><div class="row noprint"><button id="cetak">Cetak / simpan PDF</button></div>' +
+      '<div class="kartu kuitansi" style="max-width:720px;padding:0;overflow:hidden' + (batal ? ";opacity:.6" : "") + '"><div style="background:var(--navy);color:#fff;padding:18px 22px" class="row sp"><img src="img/full-white.png" alt="Kelaskampus" style="height:34px"><div style="text-align:right"><b style="font-size:18px">KUITANSI</b><br><span class="kecil">' + esc(q.nomor) + "</span></div></div>" +
+      '<div style="padding:20px 22px" class="col g6"><table style="width:100%;font-size:15px">' + [["Tanggal", tgl(q.tanggal, false)], ["Telah terima dari", q.nama], ["Untuk pembayaran", q.keterangan], ["Diterima ke", q.akun]].map(function (r) { return '<tr><td class="muted" style="width:170px;padding:5px 0">' + r[0] + '</td><td style="padding:5px 0"><b>' + esc(r[1]) + "</b></td></tr>"; }).join("") + "</table>" +
+      '<div style="background:#EEF4FD;border-radius:12px;padding:14px 16px;margin:8px 0"><div style="font-size:26px;font-weight:800;color:var(--biru)">' + rp(q.jumlah) + '</div><i class="muted">' + esc(q.terbilang) + "</i></div>" +
+      '<div class="row sp" style="align-items:flex-end;margin-top:10px"><div class="col g6"><div class="qr" data-qr="' + esc(urlApp("#/kuitansi/" + q.kode)) + '"></div><span class="muted kecil">Pindai untuk cek keaslian</span></div><div style="text-align:center"><img src="img/ttd.png" alt="" style="height:60px"><br><b>' + esc(q.ttd) + '</b><br><span class="muted kecil">' + esc(q.jabatan) + "</span></div></div></div></div>";
+    $$("[data-qr]").forEach(function (el) { buatQR(el, el.dataset.qr, 84); });
+    $("#cetak").onclick = function () { window.print(); };
+  }).catch(function (e) { $(".wrap").innerHTML = '<div class="info merah">' + esc(e.message) + '</div><a href="#/">← Beranda</a>'; });
 }
 
 // ---------- masuk ----------
