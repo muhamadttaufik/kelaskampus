@@ -48,7 +48,9 @@ function vToefl(el) {
     '<iframe src="toefl-admin.html?v=' + Date.now().toString(36) + '" title="Admin TOEFL & Sekolah" style="display:block;width:100%;height:calc(100vh - 150px);min-height:520px;border:1px solid var(--garis,#D5E1F0);border-radius:16px;background:#F4F8FD"></iframe>';
 }
 function vDash(el) {
-  run("dashboard", S.token).then(function (d) {
+  Promise.all([run("dashboard", S.token), dataToefl()]).then(function (hs) {
+    var d = hs[0];
+    if (d.uang) itemToefl(hs[1], d.uang.bulan).forEach(function (t) { d.uang.masuk += t.jumlah; d.uang.laba += t.jumlah; });
     var j = new Date().getHours(), salam = j < 11 ? "Selamat pagi" : j < 15 ? "Selamat siang" : j < 18 ? "Selamat sore" : "Selamat malam";
     var kartu = function (label, nilai, href, warna) { return '<a class="stat klik" href="' + href + '" style="text-decoration:none;color:inherit"><span class="muted">' + label + '</span><b style="color:' + (warna || "var(--navy)") + '">' + nilai + "</b></a>"; };
     el.innerHTML = kepala(salam + ", " + d.nama.split(" ")[0] + " 👋", "Ringkasan Kelaskampus hari ini · " + tgl(hariIni(), false)) +
@@ -390,23 +392,57 @@ var slipHonor = window.slipHonor = function (h, gid) {
   w.document.close();
 };
 
+// --- Pemasukan TOEFL perorangan & Sekolah (dibaca dari server TOEFL, HANYA BACA; khusus pemilik) ---
+var _uangToefl = null;
+function dataToefl() {
+  if (!S.pemilik || !GABUNG) return Promise.resolve(null);
+  if (_uangToefl && Date.now() - _uangToefl.t < 120000) return Promise.resolve(_uangToefl.d);
+  return api("tiketToefl", S.token).then(function (t) {
+    return fetch(t.api, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "app_admin", tiket: t.tiket, fn: "keuangan" }) }).then(function (r) { return r.json(); });
+  }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || "gagal"); _uangToefl = { t: Date.now(), d: j.r }; return j.r; })
+    .catch(function () { return { gagal: true, perorangan: [], sekolah: [] }; });
+}
+var KAT_TOEFL = "TOEFL Prediction (perorangan)";
+function itemToefl(x, awalan) {  // -> transaksi "Masuk" untuk tampilan Keuangan; awalan "yyyy-mm" atau "yyyy"
+  var o = [];
+  (x && x.perorangan || []).forEach(function (t) { if (t.tanggal.indexOf(awalan) === 0) o.push({ id: "T-" + t.kode, tanggal: t.tanggal, jenis: "Masuk", kategori: KAT_TOEFL, keterangan: "TOEFL Prediction · " + t.kode + " · " + t.nama, jumlah: t.jumlah, luar: true, sumber: "TOEFL Prediction perorangan", oleh: "Sistem TOEFL" }); });
+  (x && x.sekolah || []).forEach(function (b) { if (b.tanggal.indexOf(awalan) === 0) o.push({ id: "S-" + b.kode, tanggal: b.tanggal, jenis: "Masuk", kategori: "Sekolah · " + b.tes, keterangan: b.sekolah + " · " + b.kode + " · " + b.peserta + " peserta × " + rp(b.harga) + " = kotor " + rp(b.kotor) + " (mitra " + rp(b.mitra) + ", kas sekolah " + rp(b.kas) + ")", jumlah: b.bersih, kotor: b.kotor, mitra: b.mitra, kas: b.kas, luar: true, sumber: "Sekolah (bagian Kelaskampus)", oleh: "Sistem TOEFL" }); });
+  return o;
+}
+function gabungKeuangan(k, x) {  // k = hasil run("keuangan"); x = dataToefl()
+  var luar = itemToefl(x, k.bulan), sumber = { kelas: k.masuk, toefl: 0, sekolah: 0, kotor: 0, mitra: 0, kas: 0 };
+  luar.forEach(function (t) {
+    k.masuk += t.jumlah; k.laba += t.jumlah;
+    if (t.kotor !== undefined) { sumber.sekolah += t.jumlah; sumber.kotor += t.kotor; sumber.mitra += t.mitra; sumber.kas += t.kas; } else sumber.toefl += t.jumlah;
+    var c = k.kategori.filter(function (z) { return z.jenis === "Masuk" && z.kategori === t.kategori; })[0];
+    if (c) c.jumlah += t.jumlah; else k.kategori.push({ jenis: "Masuk", kategori: t.kategori, jumlah: t.jumlah });
+  });
+  k.kategori.sort(function (a, b) { return b.jumlah - a.jumlah; });
+  k.list = k.list.concat(luar).sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; });
+  k.sumber = sumber; k.toeflGagal = !!(x && x.gagal); k.adaToefl = !!x;
+  return k;
+}
+
 // ================= KEUANGAN =================
 function vUang(el, p) {
   var tab = p[0] || "transaksi";
-  el.innerHTML = kepala("Keuangan", "Pemasukan pendaftaran & event tercatat otomatis. Honor tercatat saat ditandai dibayar.") +
+  el.innerHTML = kepala("Keuangan", "Pemasukan pendaftaran & event tercatat otomatis. Honor tercatat saat ditandai dibayar." + (S.pemilik && GABUNG ? " TOEFL Prediction & sekolah ikut dihitung otomatis dari sistem TOEFL." : "")) +
     '<div class="tabs">' + [["transaksi", "Transaksi"], ["bayar", "Pembayaran masuk"], ["tagihan", "Tagihan & piutang"], ["laporan", "Laporan"]].map(function (t) { return '<a href="#/a/uang/' + t[0] + '" class="' + (t[0] === tab ? "on" : "") + '">' + t[1] + "</a>"; }).join("") + '</div><div id="isi"><div class="kosong">Memuat…</div></div>';
   ({ transaksi: uTransaksi, bayar: uBayar, tagihan: uTagihan, laporan: uLaporan }[tab] || uTransaksi)($("#isi"), p.slice(1), el, p);
 }
 function uTransaksi(el, p) {
   var b = /^\d{4}-\d{2}$/.test(p[0] || "") ? p[0] : bulanIni();
-  run("keuangan", S.token, b).then(function (k) {
+  Promise.all([run("keuangan", S.token, b), dataToefl()]).then(function (hs) {
+    var k = gabungKeuangan(hs[0], hs[1]);
     el.innerHTML = '<div class="row sp" style="margin-bottom:12px"><div class="row"><a class="btn g sm" href="#/a/uang/transaksi/' + geserBulan(b, -1) + '">‹</a><b style="min-width:130px;text-align:center">' + namaBulan(b) + '</b><a class="btn g sm" href="#/a/uang/transaksi/' + geserBulan(b, 1) + '">›</a></div><div class="row"><button class="g sm" id="csv">Unduh CSV</button><button class="sm ok" id="masuk">+ Pemasukan</button><button class="sm no" id="keluar">+ Pengeluaran</button></div></div>' +
       '<div class="grid g4"><div class="stat"><span class="muted">Pemasukan</span><b style="color:var(--hijau)">' + rp(k.masuk) + '</b></div><div class="stat"><span class="muted">Pengeluaran</span><b style="color:var(--merah)">' + rp(k.keluar) + '</b></div><div class="stat"><span class="muted">Laba</span><b>' + rp(k.laba) + '</b></div><a class="stat klik" href="#/a/uang/tagihan" style="text-decoration:none;color:inherit"><span class="muted">Piutang (semua)</span><b style="color:var(--kuning)">' + rp(k.piutang) + "</b></a></div>" +
+      (k.toeflGagal ? '<div class="kartu" style="margin-top:14px;border-color:var(--kuning)"><span class="kecil">⚠️ Data TOEFL & sekolah belum termuat, angka di atas baru dari aplikasi kelas. Muat ulang halaman.</span></div>' : "") +
+      (k.adaToefl && !k.toeflGagal ? '<div class="kartu" style="margin-top:14px"><h3>Pemasukan per sumber</h3><div class="grid g3" style="margin-top:10px"><div><span class="muted">Kelas & lainnya</span><div class="harga">' + rp(k.sumber.kelas) + '</div></div><div><span class="muted">TOEFL Prediction perorangan</span><div class="harga">' + rp(k.sumber.toefl) + '</div></div><div><span class="muted">Sekolah (bagian Kelaskampus)</span><div class="harga">' + rp(k.sumber.sekolah) + "</div></div></div>" + (k.sumber.kotor ? '<p class="muted kecil" style="margin-top:8px">Sekolah: total kotor ' + rp(k.sumber.kotor) + " · bagian mitra " + rp(k.sumber.mitra) + " · kas sekolah " + rp(k.sumber.kas) + ". Yang dihitung sebagai pemasukan hanya bagian Kelaskampus.</p>" : "") + "</div>" : "") +
       (k.kategori.length ? '<div class="kartu" style="margin-top:14px"><h3>Per kategori</h3><div class="col g6" style="margin-top:8px">' + k.kategori.map(function (c) { var mx = Math.max.apply(null, k.kategori.map(function (x) { return x.jumlah; })); return '<div class="row" style="flex-wrap:nowrap"><span style="width:170px" class="kecil">' + (c.jenis === "Masuk" ? "⬆ " : "⬇ ") + esc(c.kategori) + '</span><div class="bar" style="flex:1"><i style="width:' + Math.round(c.jumlah / mx * 100) + "%;background:" + (c.jenis === "Masuk" ? "var(--hijau)" : "var(--merah)") + '"></i></div><b class="kecil" style="width:110px;text-align:right">' + rp(c.jumlah) + "</b></div>"; }).join("") + "</div></div>" : "") +
       '<div class="kartu" style="margin-top:14px;padding:6px 12px"><div class="tabel">' + (k.list.length ? "<table><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class='kanan'>Jumlah</th><th></th></tr>" + k.list.map(function (t) {
-        return "<tr><td>" + tgl(t.tanggal, false) + "</td><td>" + esc(t.keterangan) + (t.otomatis ? ' <span class="pill biru">otomatis</span>' : "") + (t.bukti && !t.otomatis ? " " + tautan(t.bukti, "nota") : "") + "</td><td>" + esc(t.kategori) + '</td><td class="kanan" style="font-weight:700;color:' + (t.jenis === "Masuk" ? "var(--hijau)" : "var(--merah)") + '">' + (t.jenis === "Masuk" ? "+" : "−") + rp(t.jumlah) + "</td><td>" + (t.otomatis ? "" : '<button class="g xs" data-ub="' + t.id + '">Ubah</button>') + "</td></tr>";
+        return "<tr><td>" + tgl(t.tanggal, false) + "</td><td>" + esc(t.keterangan) + (t.luar ? ' <span class="pill kuning">dari sistem TOEFL</span>' : t.otomatis ? ' <span class="pill biru">otomatis</span>' : "") + (t.bukti && !t.otomatis ? " " + tautan(t.bukti, "nota") : "") + "</td><td>" + esc(t.kategori) + '</td><td class="kanan" style="font-weight:700;color:' + (t.jenis === "Masuk" ? "var(--hijau)" : "var(--merah)") + '">' + (t.jenis === "Masuk" ? "+" : "−") + rp(t.jumlah) + "</td><td>" + (t.otomatis || t.luar ? "" : '<button class="g xs" data-ub="' + t.id + '">Ubah</button>') + "</td></tr>";
       }).join("") + "</table>" : '<div class="kosong">Belum ada transaksi bulan ini.</div>') + "</div></div>";
-    var KAT = { Masuk: ["Pendaftaran", "Event", "Kerja sama sekolah", "TOEFL Prediction", "Penjualan buku/e-book", "Lainnya"], Keluar: ["Honor pengajar", "Iklan & promosi", "Langganan tools", "Operasional", "Gaji staf", "Peralatan", "Lainnya"] };
+    var KAT = { Masuk: ["Pendaftaran", "Event", "Penjualan buku/e-book", "Lainnya"], Keluar: ["Honor pengajar", "Iklan & promosi", "Langganan tools", "Operasional", "Gaji staf", "Peralatan", "Lainnya"] };
     function form(t) {
       var m = modal('<h2 style="font-size:18px">' + (t.id ? "Ubah" : "Catat") + " " + (t.jenis === "Masuk" ? "pemasukan" : "pengeluaran") + '</h2><div class="grid g2"><label>Tanggal<input id="tg" type="date" value="' + esc(t.tanggal || hariIni()) + '"></label><label>Jumlah (Rp)<input id="jm" type="number" value="' + esc(t.jumlah || "") + '"></label></div><label>Kategori<input id="kt" list="dk" value="' + esc(t.kategori || "") + '"><datalist id="dk">' + KAT[t.jenis].map(function (c) { return "<option>" + esc(c) + "</option>"; }).join("") + '</datalist></label><label>Keterangan<input id="ket" value="' + esc(t.keterangan || "") + '"></label><label>Link nota/bukti <span class="muted">(opsional)</span><input id="bk" value="' + esc(t.bukti || "") + '"></label><div class="row sp">' + (t.id ? '<button class="no sm" id="hapus">Hapus</button>' : "<span></span>") + '<div class="row"><button class="g" data-tutup>Batal</button><button id="y">Simpan</button></div></div>');
       $("#y", m).onclick = function () { tombol(this, run("simpanTransaksi", S.token, { id: t.id, jenis: t.jenis, tanggal: $("#tg", m).value, jumlah: $("#jm", m).value, kategori: $("#kt", m).value, keterangan: $("#ket", m).value, bukti: $("#bk", m).value })).then(function () { m.remove(); uTransaksi(el, p); }).catch(function () {}); };
@@ -415,7 +451,7 @@ function uTransaksi(el, p) {
     $("#masuk").onclick = function () { form({ jenis: "Masuk" }); };
     $("#keluar").onclick = function () { form({ jenis: "Keluar" }); };
     $$("[data-ub]", el).forEach(function (x) { x.onclick = function () { form(k.list.filter(function (t) { return t.id === x.dataset.ub; })[0]); }; });
-    $("#csv").onclick = function () { unduhCSV("keuangan-" + b + ".csv", [["Tanggal", "Jenis", "Kategori", "Keterangan", "Jumlah", "Dicatat oleh"]].concat(k.list.map(function (t) { return [t.tanggal, t.jenis, t.kategori, t.keterangan, t.jumlah, t.oleh]; }))); };
+    $("#csv").onclick = function () { unduhCSV("keuangan-" + b + ".csv", [["Tanggal", "Jenis", "Sumber", "Kategori", "Keterangan", "Jumlah", "Dicatat oleh"]].concat(k.list.map(function (t) { return [t.tanggal, t.jenis, t.sumber || "Aplikasi kelas", t.kategori, t.keterangan, t.jumlah, t.oleh]; }))); };
   }).catch(gagal(el));
 }
 function uBayar(el) {
@@ -449,7 +485,9 @@ function uTagihan(el) {
 }
 function uLaporan(el, p) {
   var th = /^\d{4}$/.test(p[0] || "") ? p[0] : hariIni().slice(0, 4);
-  run("laporan", S.token, th).then(function (l) {
+  Promise.all([run("laporan", S.token, th), dataToefl()]).then(function (hs) {
+    var l = hs[0];
+    itemToefl(hs[1], th).forEach(function (t) { var b = l.bulan[Number(t.tanggal.slice(5, 7)) - 1]; if (b) b.masuk += t.jumlah; });
     var mx = Math.max(1, Math.max.apply(null, l.bulan.map(function (b) { return Math.max(b.masuk, b.keluar); })));
     var tm = l.bulan.reduce(function (n, b) { return n + b.masuk; }, 0), tk = l.bulan.reduce(function (n, b) { return n + b.keluar; }, 0);
     el.innerHTML = '<div class="row sp" style="margin-bottom:12px"><div class="row"><a class="btn g sm" href="#/a/uang/laporan/' + (+th - 1) + '">‹</a><b>' + th + '</b><a class="btn g sm" href="#/a/uang/laporan/' + (+th + 1) + '">›</a></div><button class="g sm" id="csv">Unduh CSV</button></div>' +
