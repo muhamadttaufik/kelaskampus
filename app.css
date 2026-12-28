@@ -88,3 +88,10 @@ td{padding:10px;border-bottom:1px solid var(--garis);vertical-align:top}tr:last-
   .sembunyi-hp{display:none}
 }
 .menu-hp .sembunyi-hp{display:none}.menu-hp{position:fixed;inset:0;background:rgba(11,31,58,.5);z-index:40;display:flex}.menu-hp .side{display:flex;width:270px;height:100%}
+/* v2.5: pencarian global */
+.cari-wrap{position:relative;margin-bottom:16px}
+.cari-wrap input{width:100%}
+.cari-hasil{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:#fff;border:1.5px solid var(--garis);border-radius:14px;box-shadow:0 12px 32px rgba(11,31,58,.14);max-height:60vh;overflow:auto;padding:6px}
+.hasil-cari{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;text-decoration:none;color:inherit}
+.hasil-cari:hover{background:#F2F6FC}
+.hasil-cari .pill{flex:none;margin-top:2px}
