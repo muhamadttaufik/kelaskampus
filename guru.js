@@ -16,9 +16,39 @@ function vBeranda(el) {
     };
     el.innerHTML = '<div class="kepala"><div><h1>Halo, ' + esc(d.nama) + ' 👋</h1><p class="muted">Kode pengajar ' + esc(d.kode) + "</p></div></div>" +
       (d.perluLapor.length ? '<div class="info kuning" style="margin-bottom:14px">Ada <b>' + d.perluLapor.length + "</b> sesi yang belum dilaporkan. Honor dihitung setelah laporan lengkap (catatan, link dokumentasi, kehadiran).</div>" : "") +
+      kartuPayroll(d.payroll || []) + pengingatLapor(d) +
       (!d.slot.length ? '<div class="info" style="margin-bottom:14px">Isi <a href="#/g/jadwal">ketersediaan jadwal</a> supaya admin bisa mencocokkan jadwal siswa Private/Semi Private.</div>' : "") +
       '<div class="grid g2">' + blok("Perlu dilaporkan", d.perluLapor, "Semua sesi sudah dilaporkan 👍", true) + blok("Jadwal mendatang", d.mendatang, "Belum ada jadwal mendatang.") + "</div>";
+    $$("[data-ok]", el).forEach(function (b) { b.onclick = function () { tombol(b, run("konfirmasiPayroll", S.token, b.dataset.ok, "Sesuai")).then(function () { toast("Terima kasih, payroll dikonfirmasi ✓"); vBeranda(el); }).catch(function () {}); }; });
+    $$("[data-kr]", el).forEach(function (b) { b.onclick = function () {
+      var m = modal('<h2 style="font-size:17px">Ada koreksi payroll ' + esc(namaBulan(b.dataset.kr)) + '</h2><p class="muted">Tulis sesi mana yang belum tercatat atau berbeda. Admin akan memeriksa dan mengirim draf baru.</p><label>Koreksi<textarea id="c" placeholder="mis. Sesi Kelas A tanggal 16 belum masuk"></textarea></label><div class="row" style="justify-content:flex-end"><button class="g" data-tutup>Batal</button><button id="y">Kirim koreksi</button></div>');
+      $("#y", m).onclick = function () { tombol(this, run("konfirmasiPayroll", S.token, b.dataset.kr, "Koreksi", $("#c", m).value)).then(function () { m.remove(); toast("Koreksi terkirim ke admin ✓"); vBeranda(el); }).catch(function () {}); };
+    }; });
+    $$("[data-rinci]", el).forEach(function (b) { b.onclick = function () { rincianPayroll(b.dataset.rinci); }; });
   }).catch(gagal(el));
+}
+function tglP(s) { if (!s) return "-"; var d = new Date(String(s).slice(0, 10) + "T00:00:00"); return isNaN(d) ? s : d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }); }
+function kartuPayroll(list) {
+  return list.map(function (p) {
+    var lewat = p.batas && p.batas < hariIni();
+    var st = p.status === "Sesuai" ? '<span class="pill hijau">✅ Sudah dikonfirmasi sesuai</span>' : p.status === "Koreksi" ? '<span class="pill merah">✏️ Koreksi dikirim, menunggu draf baru dari admin</span>' : lewat ? '<span class="pill hijau">Dianggap sesuai (lewat batas)</span>' : '<span class="pill kuning">Mohon dicek paling lambat ' + esc(tglP(p.batas)) + "</span>";
+    return '<div class="kartu col" style="margin-bottom:14px;border-left:4px solid ' + (p.status === "Menunggu" && !lewat ? "var(--kuning)" : "var(--hijau)") + '"><div class="row sp"><h3>💵 Draf payroll ' + esc(namaBulan(p.bulan)) + "</h3>" + st + '</div><div class="grid g3"><div><span class="muted">Total honor</span><div class="harga">' + rp(p.total) + '</div></div><div><span class="muted">Gajian</span><div class="tebal">' + esc(tglP(p.gajian)) + '</div></div><div><span class="muted">Batas cek</span><div class="tebal">' + esc(tglP(p.batas)) + "</div></div></div>" +
+      '<div class="row g6"><button class="g sm" data-rinci="' + esc(p.bulan) + '">Lihat rincian sesi</button>' + (p.status === "Menunggu" && !lewat ? '<button class="ok sm" data-ok="' + esc(p.bulan) + '">✅ Sesuai</button><button class="sm" data-kr="' + esc(p.bulan) + '">✏️ Ada koreksi</button>' : p.status === "Sesuai" && !lewat ? '<button class="g sm" data-kr="' + esc(p.bulan) + '">Ubah: ada koreksi</button>' : "") + "</div></div>";
+  }).join("");
+}
+function pengingatLapor(d) {
+  var j = d.jadwal || { tutup: 3 }, hi = hariIni(), tglKe = +hi.slice(8, 10), lalu = geserBulan(hi.slice(0, 7), -1);
+  if (tglKe >= j.tutup) return "";
+  var n = (d.perluLapor || []).filter(function (s) { return s.tanggal.slice(0, 7) === lalu; }).length;
+  return n ? '<div class="info merah" style="margin-bottom:14px">⏰ Buku ' + esc(namaBulan(lalu)) + " ditutup tanggal " + j.tutup + ". Masih ada <b>" + n + "</b> sesi bulan lalu yang belum dilaporkan. Lengkapi sebelum tanggal " + j.tutup + " supaya masuk payroll; setelah itu laporan terkunci.</div>" : "";
+}
+function rincianPayroll(bulan) {
+  run("payrollSaya", S.token).then(function (l) {
+    var p = l.filter(function (x) { return x.bulan === bulan; })[0]; if (!p) return;
+    modal('<div class="row sp"><h2 style="font-size:17px">Rincian payroll ' + esc(namaBulan(bulan)) + '</h2><button class="g sm" data-tutup>Tutup</button></div><div class="tabel"><table><tr><th>Tanggal</th><th>Kelas</th><th class="kanan">Honor</th></tr>' +
+      p.rincian.map(function (s) { return "<tr><td>" + esc(tglP(s.tanggal)) + "</td><td><b>" + esc(s.kelas) + '</b><br><span class="muted">P' + s.no + " " + esc(s.judul || "") + "</span></td><td class='kanan'>" + rp(s.tarif) + "</td></tr>"; }).join("") +
+      "<tr><th colspan='2'>Total (" + p.rincian.length + " sesi)</th><th class='kanan'>" + rp(p.rincian.reduce(function (n, s) { return n + s.tarif; }, 0)) + "</th></tr></table></div>");
+  }).catch(function (e) { toast(e.message, true); });
 }
 function vKelas(el, p) {
   if (p[0]) return vKelasDetail(el, p[0], p[1]);
@@ -32,7 +62,7 @@ function vKelasDetail(el, id, bukaSesi) {
   run("kelasDetail", S.token, id).then(function (k) {
     el.innerHTML = '<a href="#/g/kelas" class="muted">← Kelas saya</a><div class="kepala"><div><h1>' + esc(k.nama) + '</h1><p class="muted">' + esc(k.tipe) + (k.jadwal ? " · " + esc(k.jadwal) : "") + (k.materi ? " · " + esc(k.materi) : "") + "</p></div>" + (linkAman(k.meet) ? '<a class="btn ok" target="_blank" rel="noopener" href="' + esc(linkAman(k.meet)) + '">Buka Google Meet</a>' : "") + "</div>" +
       '<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(250px,1fr);align-items:start"><div class="kartu col"><h3>Sesi</h3>' + (k.daftarSesi.length ? k.daftarSesi.map(function (s) {
-        var aksi = s.honor === "Dibayar" ? '<span class="muted kecil">Sudah dibayar</span>' : '<button class="' + (s.status === "Dijadwalkan" ? "" : "g ") + 'xs" data-lp="' + s.id + '">' + (s.status === "Terlaksana" ? "Lihat/ubah laporan" : "Isi laporan") + '</button><button class="g xs" data-ed="' + s.id + '">Materi & tugas</button>' + (s.status === "Dijadwalkan" ? '<button class="g xs" data-bt="' + s.id + '">Batalkan</button>' : "");
+        var aksi = s.honor === "Dibayar" ? '<span class="muted kecil">Sudah dibayar</span>' : s.terkunci ? '<span class="muted kecil">🔒 Buku sudah ditutup · koreksi lewat admin</span>' : '<button class="' + (s.status === "Dijadwalkan" ? "" : "g ") + 'xs" data-lp="' + s.id + '">' + (s.status === "Terlaksana" ? "Lihat/ubah laporan" : "Isi laporan") + '</button><button class="g xs" data-ed="' + s.id + '">Materi & tugas</button>' + (s.status === "Dijadwalkan" ? '<button class="g xs" data-bt="' + s.id + '">Batalkan</button>' : "");
         return sesiBaris(s, aksi);
       }).join("") : '<div class="kosong">Admin belum membuat jadwal sesi.</div>') + "</div>" +
       '<div class="col"><div class="kartu col"><h3>Siswa (' + k.anggota.length + ")</h3>" + (k.anggota.map(function (a) { return "<div>" + esc(a.nama) + ' <span class="muted">' + esc(a.kode) + "</span></div>"; }).join("") || '<div class="kosong">Belum ada siswa.</div>') + "</div>" +
