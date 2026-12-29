@@ -61,7 +61,7 @@ function vKelas(el, p) {
 function vKelasDetail(el, id, bukaSesi) {
   run("kelasDetail", S.token, id).then(function (k) {
     el.innerHTML = '<a href="#/g/kelas" class="muted">← Kelas saya</a><div class="kepala"><div><h1>' + esc(k.nama) + '</h1><p class="muted">' + esc(k.tipe) + (k.jadwal ? " · " + esc(k.jadwal) : "") + (k.materi ? " · " + esc(k.materi) : "") + "</p></div>" + (linkAman(k.meet) ? '<a class="btn ok" target="_blank" rel="noopener" href="' + esc(linkAman(k.meet)) + '">Buka Google Meet</a>' : "") + "</div>" +
-      '<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(250px,1fr);align-items:start"><div class="kartu col"><h3>Sesi</h3>' + (k.daftarSesi.length ? k.daftarSesi.map(function (s) {
+      '<div class="grid dua-kolom" style="align-items:start"><div class="kartu col"><h3>Sesi</h3>' + (k.daftarSesi.length ? k.daftarSesi.map(function (s) {
         var aksi = s.honor === "Dibayar" ? '<span class="muted kecil">Sudah dibayar</span>' : s.terkunci ? '<span class="muted kecil">🔒 Buku sudah ditutup · koreksi lewat admin</span>' : '<button class="' + (s.status === "Dijadwalkan" ? "" : "g ") + 'xs" data-lp="' + s.id + '">' + (s.status === "Terlaksana" ? "Lihat/ubah laporan" : "Isi laporan") + '</button><button class="g xs" data-ed="' + s.id + '">Materi & tugas</button>' + (s.status === "Dijadwalkan" ? '<button class="g xs" data-bt="' + s.id + '">Batalkan</button>' : "");
         return sesiBaris(s, aksi);
       }).join("") : '<div class="kosong">Admin belum membuat jadwal sesi.</div>') + "</div>" +
