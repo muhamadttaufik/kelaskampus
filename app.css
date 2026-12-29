@@ -95,3 +95,7 @@ td{padding:10px;border-bottom:1px solid var(--garis);vertical-align:top}tr:last-
 .hasil-cari{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;text-decoration:none;color:inherit}
 .hasil-cari:hover{background:#F2F6FC}
 .hasil-cari .pill{flex:none;margin-top:2px}
+
+/* v2.9: dua kolom (sesi + panel kanan) jadi satu kolom di HP */
+.dua-kolom{grid-template-columns:minmax(0,2fr) minmax(260px,1fr)}
+@media (max-width:860px){.dua-kolom{grid-template-columns:minmax(0,1fr)}}
