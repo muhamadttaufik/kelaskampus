@@ -7,7 +7,12 @@ var D = null;
 ROUTES.s = function (p) { var id = V[p[0]] ? p[0] : "beranda"; var el = kerangka(MENU, id, '<div class="kosong">Memuat…</div>'); muat().then(function () { V[id](el, p.slice(1)); }).catch(function (e) { el.innerHTML = '<div class="info merah">' + esc(e.message) + "</div>"; }); };
 function muat(paksa) { if (D && !paksa && Date.now() - D._t < 20000) return Promise.resolve(D); return run("berandaSiswa", S.token).then(function (d) { d._t = Date.now(); D = d; return d; }); }
 function semuaSesi() { var l = []; D.kelas.forEach(function (k) { k.sesiList.forEach(function (s) { s._k = k; l.push(s); }); }); return l; }
-function masuk(b, id) { tombol(b, run("masukKelas", S.token, id)).then(function (r) { window.open(r.meet, "_blank", "noopener"); }).catch(function () {}); }
+// v2.9: tab dibuka langsung saat tombol diketuk (kalau dibuka setelah menunggu server, HP sering memblokirnya sebagai pop-up)
+function masuk(b, id) {
+  var w = null; try { w = window.open("", "_blank"); } catch (e) {}
+  if (w) try { w.document.write('<p style="font-family:sans-serif;padding:24px">Membuka Google Meet…</p>'); } catch (e) {}
+  tombol(b, run("masukKelas", S.token, id)).then(function (r) { if (w && !w.closed) { try { w.opener = null; } catch (e) {} w.location.href = r.meet; } else location.href = r.meet; }).catch(function () { if (w) w.close(); });
+}
 
 function vBeranda(el) {
   var l = semuaSesi(), hari = hariIni();
@@ -26,7 +31,7 @@ function vBeranda(el) {
 function vKelas(el, p) {
   if (p[0]) return vSesi(el, p[0]);
   el.innerHTML = '<div class="kepala"><div><h1>Kelas saya</h1></div></div>' + (D.kelas.length ? D.kelas.map(function (k) {
-    return '<div class="kartu col" style="margin-bottom:14px"><div class="row sp"><div><h3>' + esc(k.nama) + '</h3><span class="muted">' + esc(k.pengajar || "") + (k.jadwal ? " · " + esc(k.jadwal) : "") + "</span></div><span class='pill biru'>" + k.selesai + "/" + (k.pertemuan || k.sesiList.length) + " sesi</span></div>" +
+    return '<div class="kartu col" style="margin-bottom:14px"><div class="row sp"><div><h3>' + esc(k.nama) + '</h3><span class="muted">' + esc(k.pengajar || "") + (k.jadwal ? " · " + esc(k.jadwal) : "") + "</span></div><span class='pill biru'>" + k.selesai + "/" + (k.kuotaKu || k.pertemuan || k.sesiList.length) + " sesi</span></div>" +
       k.sesiList.map(function (s) {
         var cls = s.status === "Terlaksana" ? "ok" : s.status === "Dibatalkan" ? "batal" : s.hariIni ? "hari" : "";
         return '<a class="sesi" href="#/s/kelas/' + s.id + '" style="color:inherit;text-decoration:none"><div class="no ' + cls + '">P' + s.no + '</div><div style="flex:1"><div class="row sp"><b>' + esc(s.judul) + "</b><div class='row g6'>" + (s.hadirKu ? pill(s.hadirKu) : "") + (s.tugas && !s.tugasKu && s.status !== "Dibatalkan" ? '<span class="pill kuning">Tugas</span>' : "") + (s.tugasKu && s.tugasKu.nilai ? '<span class="pill hijau">' + s.tugasKu.nilai + "/4</span>" : "") + '</div></div><span class="muted">' + tgl(s.tanggal) + (s.status !== "Dijadwalkan" ? " · " + esc(s.status) : "") + (s.rekaman ? " · 🎬 rekaman" : "") + "</span></div></a>";
@@ -38,7 +43,7 @@ function vSesi(el, id) {
   if (!s) { el.innerHTML = '<div class="kosong">Pertemuan tidak ditemukan.</div>'; return; }
   var k = s._k;
   el.innerHTML = '<a href="#/s/kelas" class="muted">← Kelas saya</a><div class="kepala"><div><h1>P' + s.no + " · " + esc(s.judul) + '</h1><p class="muted">' + esc(k.nama) + " · " + tgl(s.tanggal) + " · " + esc(s.pengajar || "") + "</p></div>" + pill(s.status) + "</div>" +
-    '<div class="col g16">' + (s.status !== "Dibatalkan" && (s.hariIni || s.status === "Terlaksana") && s.meet ? '<div class="kartu row sp"><div><h3>Kelas live</h3><span class="muted">Kehadiran tercatat otomatis saat kamu masuk.</span></div><button class="ok" id="masuk">Masuk Google Meet</button></div>' : "") +
+    '<div class="col g16">' + (s.status !== "Dibatalkan" && s.hariIni && s.meet ? '<div class="kartu row sp"><div><h3>Kelas live</h3><span class="muted">Kehadiran tercatat otomatis saat kamu masuk.</span></div><button class="ok" id="masuk">Masuk Google Meet</button></div>' : "") +
     '<div class="grid g2"><div class="kartu col"><h3>📄 Materi</h3>' + (tautan(s.materi, "Buka materi ↗") || '<span class="muted">Belum ada materi.</span>') + '</div><div class="kartu col"><h3>🎬 Rekaman kelas</h3>' + (tautan(s.rekaman, "Tonton rekaman ↗") || '<span class="muted">Rekaman belum tersedia.</span>') + "</div></div>" +
     (s.catatanKu ? '<div class="kartu col"><h3>Catatan pengajar untukmu</h3><p>' + esc(s.catatanKu) + "</p></div>" : "") +
     '<div class="kartu col"><h3>🎤 Tugas speaking</h3>' + (s.tugas ? '<p style="white-space:pre-line">' + esc(s.tugas) + "</p>" +
